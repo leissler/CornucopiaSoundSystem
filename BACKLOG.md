@@ -2,6 +2,9 @@
 
 Offene Ideen/Entscheidungen, die noch reifen müssen. Kein fester Zeitplan.
 
+Umgesetzte Pläne (`*_PLAN.md`), auf die hier verwiesen wird, liegen nur noch
+im archivierten Paulinche-Repo.
+
 Audio-Engine-Architektur, -Lifecycle und -Realtime-Qualität haben ein eigenes
 Backlog: `AUDIO_ENGINE_BACKLOG.md`. Dort ist auch eine konsolidierte Übersicht
 aller audio-relevanten Einträge dieser Datei verlinkt.

@@ -54,7 +54,7 @@ struct WavetableSynthRenderState {
 /// nearest-frame lookup, 8-bit sample values, period/volume that step on tick
 /// boundaries, and frame pointers that latch at the loop wrap. What macOS
 /// plays here is what Paula plays. (The former per-sample "smooth" style was
-/// removed 2026-07-20 — see SMOOTH_REMOVAL_PLAN.md.)
+/// removed 2026-07-20.)
 enum WavetableSynthRuntime {
     private struct AttackPlayback {
         var sourcePosition: Double

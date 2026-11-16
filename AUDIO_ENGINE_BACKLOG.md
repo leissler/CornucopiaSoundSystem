@@ -79,7 +79,7 @@ Trace nur stören).
 ### Implementiert: Engine-Konsolidierung auf einen AudioEngineHost (2026-07-20)
 
 Umsetzung des vormals größten offenen Punkts (Details und
-Architektur-Diskussion: `AUDIO_ENGINE_CONSOLIDATION_PLAN.md`). Aus fünf
+Architektur-Diskussion: `AUDIO_ENGINE_CONSOLIDATION_PLAN.md`, archiviert). Aus fünf
 dauerhaft laufenden `AVAudioEngine`-Instanzen wurde eine: neuer
 `AudioEngineHost` besitzt Engine, Mixer-Anbindung und den
 Config-Change-Observer; die Engine-Klassen behielten API, Render-Callbacks,
