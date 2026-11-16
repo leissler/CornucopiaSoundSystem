@@ -1,0 +1,61 @@
+{
+  "sourceSongSHA256": "b6a40dff70b4595470405e2643327bcf5c8139dba8a8c65344281098de972554",
+  "capture": "FS-UAE A500 OCS PAL 512K, OpenAL wave backend; original channel 3 only, three empty channels retained; no audio route changed",
+  "durationSeconds": 38.4,
+  "playbackGainDB": 12,
+  "projectVolumeChanged": false,
+  "pcmSource": "Stems/Vector Flight - Arpeggio Solo OCS v6.wav",
+  "traceTicks": 1920,
+  "maxRasterLines": 11,
+  "droppedEvents": 0,
+  "distinctArpeggioBankOffsets": 27,
+  "sameRootNoteMeasurements": [
+    {
+      "songTick": 20,
+      "timeSeconds": 0.4,
+      "fundamentalHz": 325.927734375,
+      "harmonicsRelativeDB": [
+        0.0,
+        0.25,
+        -3.89,
+        -21.12,
+        -20.48,
+        -27.6,
+        -43.16,
+        -38.4
+      ]
+    },
+    {
+      "songTick": 680,
+      "timeSeconds": 13.6,
+      "fundamentalHz": 326.66015625,
+      "harmonicsRelativeDB": [
+        0.0,
+        -0.07,
+        -6.09,
+        -3.9,
+        -9.66,
+        -25.98,
+        -17.04,
+        -14.74
+      ]
+    }
+  ],
+  "harmonic4ChangeDB": 17.22,
+  "comparisonSegmentsSeconds": [
+    [
+      0.3,
+      1.5
+    ],
+    [
+      13.1,
+      14.3
+    ]
+  ],
+  "comparisonGapSeconds": 0.4,
+  "comparisonEdgeFadeMilliseconds": 5,
+  "decodedMP3Peaks": {
+    "Vector Flight - Arpeggio Solo v6.mp3": 0.48425260186195374,
+    "Vector Flight - Arpeggio A-B v6.mp3": 0.3840513229370117
+  }
+}

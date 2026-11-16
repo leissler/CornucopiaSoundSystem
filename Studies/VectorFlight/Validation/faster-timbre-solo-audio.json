@@ -1,0 +1,101 @@
+{
+  "capture": "Actual FS-UAE A500 OCS PAL 512K; same song with three empty channels, original channel 3 retained",
+  "trimStartSample": 244284,
+  "sampleRate": 48000,
+  "durationSeconds": 38.4,
+  "listenGainDB": 12,
+  "decodedMP3Peak": 0.48619556427001953,
+  "maximumRasterLines": 11,
+  "droppedEvents": 0,
+  "triggers": 23,
+  "firstRampUniqueBankOffsets": 32,
+  "spectralWindow": "One 50 Hz tick after settling, same E root, ticks 10 and 120 within the same sustained chord, no note retrigger between",
+  "previous": [
+    {
+      "tick": 10,
+      "timeSeconds": 0.2,
+      "fundamentalHz": 326.11083984375,
+      "harmonicsRelativeDB": [
+        0.0,
+        0.24,
+        -3.88,
+        -21.13,
+        -20.51,
+        -27.62,
+        -43.33,
+        -38.31,
+        -38.84,
+        -45.34,
+        -48.68,
+        -46.51
+      ],
+      "upperHarmonics4to12EnergyShare": 0.007532560738112272,
+      "rmsDBFS": -31.743213797622364
+    },
+    {
+      "tick": 120,
+      "timeSeconds": 2.4,
+      "fundamentalHz": 326.11083984375,
+      "harmonicsRelativeDB": [
+        0.0,
+        -1.25,
+        -11.65,
+        -9.37,
+        -14.14,
+        -22.1,
+        -40.24,
+        -33.52,
+        -34.28,
+        -41.43,
+        -51.98,
+        -43.16
+      ],
+      "upperHarmonics4to12EnergyShare": 0.08149638633370214,
+      "rmsDBFS": -31.355920559988316
+    }
+  ],
+  "current": [
+    {
+      "tick": 10,
+      "timeSeconds": 0.2,
+      "fundamentalHz": 326.11083984375,
+      "harmonicsRelativeDB": [
+        0.0,
+        -18.45,
+        -38.06,
+        -47.46,
+        -46.81,
+        -51.14,
+        -57.84,
+        -66.53,
+        -59.81,
+        -60.84,
+        -61.46,
+        -59.76
+      ],
+      "upperHarmonics4to12EnergyShare": 5.1273068439720296e-05,
+      "rmsDBFS": -28.804956256706568
+    },
+    {
+      "tick": 120,
+      "timeSeconds": 2.4,
+      "fundamentalHz": 326.2939453125,
+      "harmonicsRelativeDB": [
+        0.0,
+        -0.44,
+        -10.0,
+        1.06,
+        -16.92,
+        -25.98,
+        -36.42,
+        -36.23,
+        -36.54,
+        -47.9,
+        -59.61,
+        -47.77
+      ],
+      "upperHarmonics4to12EnergyShare": 0.3934053596328429,
+      "rmsDBFS": -31.57380858097754
+    }
+  ]
+}

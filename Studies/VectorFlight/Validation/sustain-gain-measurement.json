@@ -1,0 +1,40 @@
+{
+  "source": "Actual emulated PAL A500 OCS audio via OpenAL Soft wave backend, unity gain, no normalization/limiter",
+  "section": "First two bars of Vector A; four Paula channels retained; non-selected channels muted",
+  "window": "3.2 seconds per part, first/last 20 ms excluded from RMS",
+  "trimStartSample": 234661,
+  "measurements": [
+    {
+      "part": "Arp before",
+      "rmsDBFS": -39.34608689437843,
+      "peakDBFS": -26.915510018018217
+    },
+    {
+      "part": "Arp gain only",
+      "rmsDBFS": -31.749740572354824,
+      "peakDBFS": -19.555134811846543
+    },
+    {
+      "part": "Arp sustained",
+      "rmsDBFS": -31.022064987866912,
+      "peakDBFS": -19.562693236954164
+    },
+    {
+      "part": "Mix before",
+      "rmsDBFS": -22.130100542913492,
+      "peakDBFS": -7.522753787620965
+    },
+    {
+      "part": "Mix sustained",
+      "rmsDBFS": -21.68531429205267,
+      "peakDBFS": -7.232701412303778
+    }
+  ],
+  "requestedGainDB": 7,
+  "measuredGainOnlyDB": 7.5963463220236065,
+  "sustainedArpeggioDifferenceDB": 8.324021906511518,
+  "mixDifferenceDB": 0.44478625086082246,
+  "method": "Gain-only comparison retains previous attacks and volume dips. Sustained version additionally removes half-bar restarts and dips. Paula integer volume quantizes the requested gain.",
+  "maximumProbeRasterLines": 19,
+  "fullStudyMaximumRasterLines": 20
+}

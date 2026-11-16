@@ -1,0 +1,966 @@
+{
+  "validatedOn": "2026-10-20",
+  "engineRevision": "efe7dedf5a3bc862ec965f92345cdd195e75f199",
+  "song": {
+    "title": "Vector Flight - Four-Voice OCS Study",
+    "channels": 4,
+    "rows": 384,
+    "ticksPerRow": 5,
+    "nominalSeconds": 38.4,
+    "instruments": 9,
+    "externalSamples": 0,
+    "hostTempo": 125,
+    "musicalBPM": 150
+  },
+  "emulator": {
+    "model": "A500",
+    "cpu": "68000",
+    "chipset": "OCS",
+    "video": "PAL",
+    "chipRAMKB": 512,
+    "slowRAMKB": 0,
+    "accuracy": 1,
+    "kickstart": "1.3 rev 34.5",
+    "actualHardwareTested": false,
+    "display": "debug"
+  },
+  "initialArrangement": {
+    "ticks": 1920,
+    "maximumRasterLines": 22,
+    "rasterHistogram": {
+      "8": 68,
+      "9": 591,
+      "10": 501,
+      "11": 310,
+      "12": 147,
+      "13": 57,
+      "14": 67,
+      "15": 21,
+      "16": 58,
+      "17": 23,
+      "18": 15,
+      "19": 29,
+      "20": 6,
+      "21": 7,
+      "22": 20
+    },
+    "triggers": 487,
+    "droppedTicks": 0,
+    "dmaEnables": 306,
+    "loopRefreshes": 487,
+    "worstTicks": [
+      {
+        "frame": 201,
+        "order": 0,
+        "row": 40,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 241,
+        "order": 0,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 281,
+        "order": 0,
+        "row": 56,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 321,
+        "order": 1,
+        "row": 0,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 361,
+        "order": 1,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 401,
+        "order": 1,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 441,
+        "order": 1,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 481,
+        "order": 1,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 561,
+        "order": 1,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 721,
+        "order": 2,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 761,
+        "order": 2,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 791,
+        "order": 2,
+        "row": 30,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 801,
+        "order": 2,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 881,
+        "order": 2,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 921,
+        "order": 2,
+        "row": 56,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 991,
+        "order": 3,
+        "row": 6,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1041,
+        "order": 3,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1071,
+        "order": 3,
+        "row": 22,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1121,
+        "order": 3,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1151,
+        "order": 3,
+        "row": 38,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1201,
+        "order": 3,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1231,
+        "order": 3,
+        "row": 54,
+        "tick": 0,
+        "rasterLines": 21
+      },
+      {
+        "frame": 1281,
+        "order": 4,
+        "row": 0,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1321,
+        "order": 4,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1361,
+        "order": 4,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1401,
+        "order": 4,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1441,
+        "order": 4,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1521,
+        "order": 4,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1641,
+        "order": 5,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1681,
+        "order": 5,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1721,
+        "order": 5,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1761,
+        "order": 5,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1801,
+        "order": 5,
+        "row": 40,
+        "tick": 0,
+        "rasterLines": 22
+      }
+    ]
+  },
+  "fullPassStateParity": {
+    "passed": true,
+    "ticks": 1920,
+    "channels": 4,
+    "comparison": "generated Swift OCS reference vs 68000 emulator trace"
+  },
+  "capture": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "trimStartSample": 254859,
+    "trimSampleCount": 1843200,
+    "listeningGainDB": 6,
+    "processing": "trim and constant gain for MP3; no limiter, reverb, EQ, or time stretch",
+    "alignment": "First audible onset with 1 ms lead-in; six section-envelope offsets remain within 3-5 ms of host, without accumulating drift. Host and OCS waveforms differ.",
+    "backend": "OpenAL Soft wave output directly to file; BlackHole unused; system output unchanged",
+    "sectionEnvelopeCorrelationsAndOffsetMS": [
+      [
+        0.4770749124160215,
+        4
+      ],
+      [
+        0.5304998903767141,
+        5
+      ],
+      [
+        0.530659261427157,
+        5
+      ],
+      [
+        0.7639832513731243,
+        3
+      ],
+      [
+        0.5199914862660148,
+        5
+      ],
+      [
+        0.4522915325667694,
+        5
+      ]
+    ]
+  },
+  "hashes": {
+    "Compose.swift": "b8c239636434d7d956b206fbe513fdd5b48db2d040d7cfa5b9397c780d24ad14",
+    "Vector Flight.paulinche": "d9c2ef52c28a798a295e58b868b79dbc859cea0a34674df5c3dff751e78634c6",
+    "VectorFlight": "79fd77f8fc5c75290e0a0d16f009546b345737d60d62dbe05a368689255aadf1",
+    "Validation/final-20-lines.trace": "e6ea9c68cd1c41e71133c970ed449acfe212f24b9988002b3b997d228c4959d9",
+    "Validation/initial-22-lines.trace": "c08639588403fe90ea5e89e44c13889c7ef1a36c1ff1f42d1521a8a352bd1427",
+    "Validation/synchronized-19-lines.trace": "08394bb7923a34f085a91301f191f668c6428cc716c000fd75a04d21d2eb79b8",
+    "Validation/synchronized-before-22-lines.trace": "5765f047d2eb77d89f9fcfeaf8b767f065c9d09383bc556d68dfe7f4e9a14a12",
+    "Vector Flight - OCS PAL.wav": "98aa1bab00ea22770c34b7f28c05acc243e0097555ebff56faaf25006285c2fe",
+    "Vector Flight - Listen.mp3": "89ca77c0b541b72985e63681e9ccf98915feb5d82cf6ccafa92c2e57cccd3cbb",
+    "OCS/asm/player.asm": "5768e062d8bbdbd457ab14189c8a239f056829f6f8d1add222255f65a895f4ff",
+    "OCS/reference-trace.json": "96fc59a97bacee7b9fb80f40cfed27e90a68518876ee029cf9ed80267c4a332a",
+    "../../Sources/PaulincheIO/OCSTestProjectExporter.swift": "6a63e86abb325a1eee3726490357f1843aeb6610d514549d2da5a34e5e41b337",
+    "Validation/bo-traps-before.trace": "d20e039cfd456ccc79ca9929d57d4fd85b7bcd0dad07c64cf6b55c025c3d3b67",
+    "Validation/bo-traps-after.trace": "a10f94fde0096f6bb5dff66da107006e71df7b9a51552afe1e078a9e4d25cdbb"
+  },
+  "audioMeasurements": {
+    "Vector Flight - OCS PAL.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.4129638671875,
+      "rmsDBFS": -23.789846420288086,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Listen.mp3": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.8263408541679382,
+      "rmsDBFS": -17.789031982421875,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Host.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.36391642689704895,
+      "rmsDBFS": -24.430099487304688,
+      "lastHalfSecondPeak": 0.0
+    }
+  },
+  "memory": {
+    "targetLabEstimateBytes": 40806,
+    "assembledInteractiveSections": {
+      "codeBytes": 4654,
+      "screenBSSBytes": 10240,
+      "dataBytes": 48890,
+      "totalBytes": 63784
+    },
+    "note": "Section totals exclude loader and OS overhead. The trace build additionally allocates its trace buffer."
+  },
+  "engineRevisionNote": "Base Git revision plus local OCS player optimization; exact tested exporter and assembly hashes recorded below.",
+  "previousShiftedArrangement": {
+    "ticks": 1920,
+    "maximumRasterLines": 20,
+    "rasterHistogram": {
+      "8": 63,
+      "9": 602,
+      "10": 495,
+      "11": 312,
+      "12": 143,
+      "13": 48,
+      "14": 45,
+      "15": 26,
+      "16": 68,
+      "17": 49,
+      "18": 17,
+      "19": 40,
+      "20": 12
+    },
+    "triggers": 487,
+    "droppedTicks": 0,
+    "dmaEnables": 313,
+    "loopRefreshes": 487,
+    "worstTicks": [
+      {
+        "frame": 361,
+        "order": 1,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 441,
+        "order": 1,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 761,
+        "order": 2,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 791,
+        "order": 2,
+        "row": 30,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 921,
+        "order": 2,
+        "row": 56,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1006,
+        "order": 3,
+        "row": 9,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1086,
+        "order": 3,
+        "row": 25,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1166,
+        "order": 3,
+        "row": 41,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1246,
+        "order": 3,
+        "row": 57,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1321,
+        "order": 4,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1401,
+        "order": 4,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1726,
+        "order": 5,
+        "row": 25,
+        "tick": 0,
+        "rasterLines": 20
+      }
+    ],
+    "ticksAtBudgetLimit": 12
+  },
+  "sameScoreOriginalPlayer": {
+    "ticks": 1920,
+    "maximumRasterLines": 22,
+    "rasterHistogram": {
+      "8": 69,
+      "9": 602,
+      "10": 491,
+      "11": 306,
+      "12": 148,
+      "13": 57,
+      "14": 68,
+      "15": 22,
+      "16": 55,
+      "17": 24,
+      "18": 16,
+      "19": 28,
+      "20": 7,
+      "21": 7,
+      "22": 20
+    },
+    "triggers": 487,
+    "droppedEvents": 0,
+    "dmaEnables": 306,
+    "loopRefreshes": 487,
+    "ticksAtMaximum": 20,
+    "worstTicks": [
+      {
+        "frame": 361,
+        "order": 1,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 401,
+        "order": 1,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 441,
+        "order": 1,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 481,
+        "order": 1,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 561,
+        "order": 1,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 721,
+        "order": 2,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 761,
+        "order": 2,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 801,
+        "order": 2,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 881,
+        "order": 2,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 921,
+        "order": 2,
+        "row": 56,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1321,
+        "order": 4,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1361,
+        "order": 4,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1401,
+        "order": 4,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1441,
+        "order": 4,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1521,
+        "order": 4,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1641,
+        "order": 5,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1681,
+        "order": 5,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1721,
+        "order": 5,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1761,
+        "order": 5,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 22
+      },
+      {
+        "frame": 1801,
+        "order": 5,
+        "row": 40,
+        "tick": 0,
+        "rasterLines": 22
+      }
+    ]
+  },
+  "deliveredArrangement": {
+    "ticks": 1920,
+    "maximumRasterLines": 19,
+    "rasterHistogram": {
+      "8": 139,
+      "9": 864,
+      "10": 247,
+      "11": 269,
+      "12": 150,
+      "13": 73,
+      "14": 26,
+      "15": 67,
+      "16": 31,
+      "17": 16,
+      "18": 14,
+      "19": 24
+    },
+    "triggers": 487,
+    "droppedEvents": 0,
+    "dmaEnables": 306,
+    "loopRefreshes": 487,
+    "ticksAtMaximum": 24,
+    "worstTicks": [
+      {
+        "frame": 361,
+        "order": 1,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 401,
+        "order": 1,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 441,
+        "order": 1,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 481,
+        "order": 1,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 561,
+        "order": 1,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 721,
+        "order": 2,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 761,
+        "order": 2,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 801,
+        "order": 2,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 881,
+        "order": 2,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 921,
+        "order": 2,
+        "row": 56,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 991,
+        "order": 3,
+        "row": 6,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1071,
+        "order": 3,
+        "row": 22,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1151,
+        "order": 3,
+        "row": 38,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1231,
+        "order": 3,
+        "row": 54,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1321,
+        "order": 4,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1361,
+        "order": 4,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1401,
+        "order": 4,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1441,
+        "order": 4,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1521,
+        "order": 4,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1641,
+        "order": 5,
+        "row": 8,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1681,
+        "order": 5,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1721,
+        "order": 5,
+        "row": 24,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1761,
+        "order": 5,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 19
+      },
+      {
+        "frame": 1801,
+        "order": 5,
+        "row": 40,
+        "tick": 0,
+        "rasterLines": 19
+      }
+    ]
+  },
+  "budgetPolicy": {
+    "preferredBelowRasterLines": 20,
+    "hardCeilingRasterLines": 30,
+    "ignoreRasterCannotBypassHardCeiling": true,
+    "measurementScope": "Complete 1920-tick debug trace on cycle-accurate PAL A500 configuration; no hardware verification or general worst-case proof."
+  },
+  "rhythmRestored": {
+    "chordRowsWithinBar": [
+      0,
+      8
+    ],
+    "ringLeadRowsWithinBar": [
+      1,
+      6,
+      11
+    ],
+    "shiftedAttacksForCPUBudget": false
+  },
+  "regression": {
+    "focusedSwiftTests": {
+      "exporter": 19,
+      "playbackReference": 4,
+      "targetLab": 19,
+      "appTypography": 2,
+      "allPassed": true
+    },
+    "emulatorParityFixtures": [
+      {
+        "name": "parity-01-constant-volume",
+        "ticks": 24,
+        "maximumRasterLines": 9,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-02-precise-glide",
+        "ticks": 48,
+        "maximumRasterLines": 9,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-03-rhythmic-gate",
+        "ticks": 36,
+        "maximumRasterLines": 12,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-04-timbre-sweep-modes",
+        "ticks": 60,
+        "maximumRasterLines": 15,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-05-frame-scan-shapes",
+        "ticks": 60,
+        "maximumRasterLines": 18,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-06-combined-wavetable-motion",
+        "ticks": 60,
+        "maximumRasterLines": 10,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-07-tracker-arpeggio-wavetable",
+        "ticks": 36,
+        "maximumRasterLines": 10,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-08-native-release",
+        "ticks": 36,
+        "maximumRasterLines": 12,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-09-default-volume-macro",
+        "ticks": 36,
+        "maximumRasterLines": 11,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-10-full-scale-square-sum",
+        "ticks": 24,
+        "maximumRasterLines": 16,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      },
+      {
+        "name": "parity-11-pattern-wavetable-vibrato",
+        "ticks": 72,
+        "maximumRasterLines": 12,
+        "droppedEvents": 0,
+        "stateParityPassed": true
+      }
+    ],
+    "boTraps": {
+      "ticks": 600,
+      "maximumRasterLines": 21,
+      "triggers": 9,
+      "droppedEvents": 0,
+      "stateParityPassed": false,
+      "mod": "b.o.traps; unsigned 15-sample MOD with high periods and sample loop",
+      "baselineMaximumRasterLines": 24,
+      "musicalStateIdenticalToOriginalPlayer": true,
+      "comparedMusicalStateRecords": 600,
+      "knownPreexistingReferenceDifference": "At frame449, channel3 (zero-based), basePeriod reference762 vs player761. Original and optimized player have identical fields0..36 across all600 records; unrelated to this optimization."
+    }
+  }
+}

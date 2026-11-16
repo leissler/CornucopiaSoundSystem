@@ -1,0 +1,218 @@
+import Foundation
+
+// Compile alongside Sources/PaulincheCore/*.swift. No new engine features,
+// external samples, hidden voices, or offline effects are used by this study.
+@main
+enum VectorFlightStudy {
+    static func main() {
+        do { try run() }
+        catch {
+            FileHandle.standardError.write(Data("compose-vector-flight: \(error.localizedDescription)\n".utf8))
+            Foundation.exit(1)
+        }
+    }
+
+    static func run() throws {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments == ["--help"] || arguments == ["-h"] {
+            print("Usage: compose-vector-flight [OUTPUT.paulinche]")
+            print("Writes the deterministic four-channel, 38.4-second OCS study.")
+            return
+        }
+        guard arguments.count <= 1, arguments.first?.hasPrefix("-") != true else {
+            FileHandle.standardError.write(Data("Usage: compose-vector-flight [OUTPUT.paulinche]\n".utf8))
+            Foundation.exit(2)
+        }
+        let destination = arguments.first ?? "Studies/VectorFlight/Vector Flight.paulinche"
+        let song = make()
+        let data = try PaulincheProjectCodec.encode(song)
+        let decoded = try PaulincheProjectCodec.decode(data)
+        precondition(decoded == song)
+        try data.write(to: URL(fileURLWithPath: destination), options: .atomic)
+        print("Saved \(destination): 4 channels, 384 rows, 1920 PAL ticks, 38.4 seconds")
+    }
+
+    static func make() -> PaulincheSong {
+        var patterns = (0..<6).map {
+            Pattern(id: $0, name: ["Launch", "Vector A", "Vector B", "Ion field", "Return", "Home vector"][$0])
+        }
+        let roots = [
+            [40, 40, 36, 35], // E minor pedal, C, B dominant.
+            [40, 36, 38, 35],
+            [40, 43, 36, 35],
+            [45, 40, 36, 35],
+            [40, 36, 38, 35],
+            [36, 38, 35, 40],
+        ]
+        for section in 0..<6 {
+            for bar in 0..<4 {
+                let root = roots[section][bar]
+                bass(&patterns[section], bar: bar, root: root, section: section)
+                arpeggio(&patterns[section], bar: bar, root: root, section: section)
+                percussion(&patterns[section], bar: bar, section: section)
+            }
+        }
+
+        // Original motif: an upbeat leap followed by a descending answer.
+        // Each tuple is (row within bar, MIDI note, duration in rows).
+        let theme: [[(Int, Int, Int)]] = [
+            [(1, 71, 2), (3, 76, 4), (8, 74, 2), (10, 71, 2), (13, 67, 3)],
+            [(1, 67, 2), (3, 72, 4), (8, 71, 2), (10, 67, 2), (13, 64, 3)],
+            [(1, 69, 2), (3, 74, 3), (7, 72, 2), (10, 69, 2), (13, 66, 3)],
+            [(1, 66, 2), (3, 71, 3), (7, 69, 2), (10, 66, 2), (13, 63, 3)],
+        ]
+        for bar in 0..<4 {
+            for (row, pitch, length) in theme[bar] {
+                lead(&patterns[1], row: bar * 16 + row, pitch: pitch, length: length)
+                lead(&patterns[4], row: bar * 16 + row, pitch: pitch, length: length, volume: 58)
+            }
+        }
+        let answer: [[(Int, Int, Int)]] = [
+            [(1, 76, 5), (7, 74, 2), (10, 71, 2), (13, 67, 3)],
+            [(1, 74, 3), (5, 71, 2), (8, 67, 2), (11, 69, 2), (14, 71, 2)],
+            [(1, 72, 5), (7, 71, 2), (10, 67, 2), (13, 64, 3)],
+            [(1, 66, 3), (5, 69, 2), (8, 71, 3), (12, 75, 2), (14, 71, 2)],
+        ]
+        for bar in 0..<4 {
+            for (row, pitch, length) in answer[bar] {
+                lead(&patterns[2], row: bar * 16 + row, pitch: pitch, length: length)
+            }
+        }
+        // Sparse launch leaves room to hear the PWM bank and drum transients.
+        lead(&patterns[0], row: 33, pitch: 64, length: 5, volume: 46)
+        lead(&patterns[0], row: 41, pitch: 67, length: 5, volume: 48)
+        lead(&patterns[0], row: 49, pitch: 66, length: 5, volume: 49)
+        lead(&patterns[0], row: 57, pitch: 63, length: 5, volume: 50)
+
+        // Filtered bass and ring-bank counterline replace, rather than add to,
+        // the existing voices in the contrasting four bars.
+        for (bar, pitches) in [[69, 72, 76], [67, 71, 74], [64, 67, 72], [63, 66, 71]].enumerated() {
+            for (index, pitch) in pitches.enumerated() {
+                lead(&patterns[3], row: bar * 16 + 1 + index * 5, pitch: pitch, length: 4, volume: 48, instrument: 7)
+            }
+        }
+        for (bar, pitches) in [[72, 71, 67, 64], [74, 72, 69, 66], [75, 74, 71, 63]].enumerated() {
+            for (index, pitch) in pitches.enumerated() {
+                lead(&patterns[5], row: bar * 16 + 1 + index * 4, pitch: pitch, length: 3, volume: 57)
+            }
+        }
+        // Final E-minor hit and a real silence, so a single pass ends cleanly.
+        for channel in 0..<4 {
+            for row in 48..<64 { patterns[5].rows[row].cells[channel] = PatternCell() }
+        }
+        put(&patterns[5], 48, 0, 40, 0, 58)
+        put(&patterns[5], 48, 2, 64, 2, 26, EffectCommand(code: "0", argument: 0x37))
+        put(&patterns[5], 48, 3, 36, 3, 64)
+        lead(&patterns[5], row: 49, pitch: 76, length: 6, volume: 60)
+        for row in 49..<56 { patterns[5].rows[row].cells[2].effect = EffectCommand(code: "0", argument: 0x37) }
+        for row in 52..<56 { patterns[5].rows[row].cells[0].volume = UInt8((56 - row) * 9) }
+        for channel in 0..<4 {
+            patterns[5].rows[56].cells[channel] = PatternCell(volume: 0, effect: EffectCommand(code: "I"))
+        }
+
+        return PaulincheSong(title: "Vector Flight - Four-Voice OCS Study", channelCount: 4,
+                             tempo: 125, speed: 5, groove: [5, 5],
+                             orders: patterns.map { OrderEntry(patternID: $0.id) },
+                             patterns: patterns, instruments: instruments())
+    }
+
+    static func bass(_ pattern: inout Pattern, bar: Int, root: Int, section: Int) {
+        let start = bar * 16
+        let notes = [(0, root), (3, root), (6, root + 12), (8, root), (11, root + 7), (14, root + 12)]
+        for (row, pitch) in notes {
+            put(&pattern, start + row, 0, pitch, section == 3 ? 6 : 0, row == 0 || row == 8 ? 56 : 43)
+            if row + 2 < 16 { pattern.rows[start + row + 2].cells[0].volume = 19 }
+        }
+    }
+
+    static func arpeggio(_ pattern: inout Pattern, bar: Int, root: Int, section: Int) {
+        let start = bar * 16
+        let major = [35, 36, 38, 43].contains(root)
+        let argument: UInt8 = major ? 0x47 : 0x37
+        // Root, third, fifth cycle at the actual 50 Hz tick grid. Reassert 0xy
+        // on following rows because this effect has row scope.
+        for row in 0..<16 {
+            pattern.rows[start + row].cells[2].effect = EffectCommand(code: "0", argument: argument)
+        }
+        // Chords land with bass and percussion. The player must handle these
+        // simultaneous attacks without changing the musical rhythm.
+        for row in [0, 8] {
+            put(&pattern, start + row, 2, root + 24, section == 3 ? 2 : 1,
+                section == 0 ? 27 : 23, EffectCommand(code: "0", argument: argument))
+        }
+        for row in [6, 14] { pattern.rows[start + row].cells[2].volume = 13 }
+    }
+
+    static func percussion(_ pattern: inout Pattern, bar: Int, section: Int) {
+        let start = bar * 16
+        // One Paula channel: hats are deliberately absent on kick/snare rows.
+        for row in [0, 8, 10] { put(&pattern, start + row, 3, 36, 3, row == 10 ? 48 : 64) }
+        for row in [4, 12] { put(&pattern, start + row, 3, 48, 4, 58) }
+        for row in [2, 6, 9, 14] {
+            if section != 0 || bar > 0 { put(&pattern, start + row, 3, 62, 5, row == 9 ? 36 : 48) }
+        }
+        if bar == 3 {
+            put(&pattern, start + 13, 3, 48, 4, 32)
+            put(&pattern, start + 14, 3, 50, 4, 42)
+            put(&pattern, start + 15, 3, 52, 4, 54)
+        }
+    }
+
+    static func lead(_ pattern: inout Pattern, row: Int, pitch: Int, length: Int,
+                     volume: UInt8 = 55, instrument: Int = 8) {
+        put(&pattern, row, 1, pitch, instrument, volume)
+        let releaseRow = row + length
+        if releaseRow < pattern.rows.count {
+            pattern.rows[releaseRow].cells[1] = PatternCell(effect: EffectCommand(code: "I"))
+        }
+    }
+
+    static func put(_ pattern: inout Pattern, _ row: Int, _ channel: Int, _ pitch: Int,
+                    _ instrument: Int, _ volume: UInt8, _ effect: EffectCommand? = nil) {
+        pattern.rows[row].cells[channel] = PatternCell(note: Note(midiNote: pitch), instrument: instrument,
+                                                      volume: volume, effect: effect)
+    }
+
+    static func instruments() -> [Instrument] {
+        var bass = WavetableSynthPreset.narrowPulse.instrument(name: "01 - Pulse engine bass")
+        bass.outputLevel = 0.72
+        var arp = WavetableSynthPreset.squarePWM.instrument(name: "02 - Moving PWM chord")
+        arp = resized(arp, size: 32)
+        arp.outputLevel = 0.54
+        var staticChord = WavetableInstrument(name: "03 - Narrow chord", frameSize: 32, outputLevel: 0.50, duty: 0.25)
+        staticChord.synthProgram.amplitudeEnvelope = WavetableAmplitudeEnvelope(isEnabled: true, decay: 0.6, sustain: 0.35)
+        var kick = WavetableSynthPreset.chipKick.instrument(name: "04 - Triangle kick")
+        kick.outputLevel = 1
+        var snare = WavetableSynthPreset.noiseSnare.instrument(name: "05 - Scanned noise snare")
+        snare.outputLevel = 0.90
+        let hat = WavetableSynthPreset.closedHat.instrument(name: "06 - Scanned noise hat")
+        var acid = WavetableSynthPreset.acidSquelch.instrument(name: "07 - Filter-bank bass")
+        acid.synthProgram.timbreSweep.duration = 0.16
+        acid.synthProgram.amplitudeEnvelope = WavetableAmplitudeEnvelope(isEnabled: true, decay: 0.18, sustain: 0.15)
+        var bell = resized(WavetableSynthPreset.ringBell.instrument(name: "08 - Ring-bank response"), size: 32)
+        bell.synthProgram.amplitudeEnvelope = WavetableAmplitudeEnvelope(isEnabled: true, decay: 0.32, sustain: 0, release: 0.04)
+        bell.synthProgram.timbreSweep.duration = 0.28
+        var lead = WavetableInstrument(name: "09 - Flight lead", waveform: .pulse, frameSize: 32,
+                                      outputLevel: 0.73, duty: 0.375,
+                                      timbre: WavetableTimbre(filter: WavetableFilterBank(isEnabled: true, type: .lowpass,
+                                                                                       cutoffStart: 0.72, cutoffEnd: 0.72, resonance: 0.25)))
+        lead.synthProgram.vibrato = WavetablePitchModulation(isEnabled: true, rate: 5, depthSemitones: 0.18,
+                                                           delayDuration: 0.16, fadeInDuration: 0.16)
+        lead.synthProgram.amplitudeEnvelope = WavetableAmplitudeEnvelope(isEnabled: true, attack: 0,
+                                                                       decay: 0.12, sustain: 0.72, release: 0.06)
+        return [bass, arp, staticChord, kick, snare, hat, acid, bell, lead].enumerated().map { index, value in
+            var patch = value
+            patch.id = UUID(uuidString: String(format: "56454354-4F52-464C-4947-%012d", index + 1))!
+            return .wavetable(patch)
+        }
+    }
+
+    static func resized(_ source: WavetableInstrument, size: Int) -> WavetableInstrument {
+        // Rebuild periodic banks at their final target resolution, rather than
+        // relying on the exporter's high-note downsampling.
+        WavetableInstrument(id: source.id, name: source.name, waveform: source.waveform,
+                            frameCount: source.frameCount, frameSize: size,
+                            outputLevel: source.outputLevel, duty: source.duty,
+                            timbre: source.timbre, synthProgram: source.synthProgram)
+    }
+}

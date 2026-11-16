@@ -1,0 +1,20 @@
+{
+  "frameCount": 32,
+  "frameRMSRangeBeforeDB": 8.842532768299353,
+  "frameRMSRangeAfterDB": 2.3697107159874293,
+  "frameGainRangeDB": [
+    0.0,
+    9.623153994656166
+  ],
+  "harmonicShapePreserved": true,
+  "onlyArpeggioBankAmplitudesChanged": true,
+  "allNoteVolumeAndEffectCellsUnchanged": true,
+  "hostArpeggioSectionGainDB": [
+    5.081171191161675,
+    5.070951271323992,
+    5.0728152781605225,
+    0.0,
+    5.070951271323992,
+    3.5607465307889594
+  ]
+}

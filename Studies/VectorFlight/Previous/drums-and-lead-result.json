@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "validatedOn": "2026-10-20",
+  "studyRevision": "hybrid-drums-and-beat-anchored-lead",
+  "baseEngineRevision": "efe7dedf5a3bc862ec965f92345cdd195e75f199",
+  "revisionNote": "Local changes on top of base revision; exact source hashes below. Runtime assembly is byte-identical to the preceding optimization.",
+  "song": {
+    "title": "Vector Flight - Four-Voice OCS Study",
+    "channels": 4,
+    "rows": 384,
+    "ticksPerRow": 5,
+    "nominalSeconds": 38.4,
+    "instruments": 9,
+    "externalSamples": 0,
+    "generatedPCMAttacks": 2,
+    "hostTempo": 125,
+    "musicalBPM": 150
+  },
+  "musicalChanges": {
+    "leadPitchSequencePreserved": true,
+    "leadNoteCount": 87,
+    "previousLeadRowModuloFourHistogram": {
+      "1": 45,
+      "3": 19,
+      "0": 7,
+      "2": 16
+    },
+    "currentLeadRowModuloFourHistogram": {
+      "0": 75,
+      "2": 12
+    },
+    "mainThemeRowsWithinBar": [
+      0,
+      4,
+      8,
+      10,
+      12
+    ],
+    "ringLeadRowsWithinBar": [
+      0,
+      4,
+      8
+    ],
+    "bassAndChordScoreUnchanged": true,
+    "drumTriggerPositionsUnchanged": true,
+    "generatedAttackSeconds": {
+      "kick": 0.024,
+      "snare": 0.06
+    },
+    "runtimeMixingOrExtraVoices": false
+  },
+  "emulator": {
+    "model": "A500",
+    "cpu": "68000",
+    "chipset": "OCS",
+    "video": "PAL",
+    "chipRAMKB": 512,
+    "slowRAMKB": 0,
+    "accuracy": 1,
+    "kickstart": "1.3 rev34.5",
+    "actualHardwareTested": false,
+    "display": "debug"
+  },
+  "deliveredArrangement": {
+    "ticks": 1920,
+    "maximumRasterLines": 20,
+    "rasterHistogram": {
+      "7": 18,
+      "8": 331,
+      "9": 719,
+      "10": 244,
+      "11": 243,
+      "12": 152,
+      "13": 44,
+      "14": 21,
+      "15": 73,
+      "16": 24,
+      "17": 6,
+      "18": 5,
+      "19": 37,
+      "20": 3
+    },
+    "triggers": 487,
+    "droppedEvents": 0,
+    "dmaEnables": 262,
+    "loopRefreshes": 487,
+    "ticksAtMaximum": 3,
+    "worstTicks": [
+      {
+        "frame": 1041,
+        "order": 3,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1121,
+        "order": 3,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1201,
+        "order": 3,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 20
+      }
+    ]
+  },
+  "budgetPolicy": {
+    "preferredBelowRasterLines": 20,
+    "hardCeilingRasterLines": 30,
+    "ignoreRasterCannotBypassHardCeiling": true,
+    "measuredScope": "This complete score and A500 configuration; no proof for arbitrary songs."
+  },
+  "fullPassStateParity": {
+    "passed": true,
+    "ticks": 1920,
+    "channels": 4,
+    "comparison": "Generated Swift reference including pitched hybrid prelude wait vs actual 68000 trace"
+  },
+  "referenceFix": {
+    "description": "Defer body macros during the compiled hybrid PCM prelude using adapted word length and triggered period, rounded up to PAL ticks.",
+    "focusedTestsPassed": true,
+    "testSuites": [
+      "OCSPlaybackReferenceTests: five tests; hybrid test parameterized for target frame sizes32 and64",
+      "WavetableHybridCompilerTests: two tests"
+    ],
+    "existingEmulatorFixtureTracesComparedAgainstRegeneratedReferences": 11,
+    "newEmulatorBootForThoseFixtures": false
+  },
+  "capture": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "backend": "OpenAL Soft wave backend directly to a file; BlackHole unused; default output Jabra; system routing unchanged",
+    "trimStartSample": 252983,
+    "trimSampleCount": 1843200,
+    "listeningGainDB": 6,
+    "processing": "Boot trim only for full OCS WAV, constant6dB gain for MP3; no limiter, EQ, compression, reverb or time editing",
+    "abComparison": "3.2s previous launch drums;0.4s silence;3.2s revised launch drums. Same accompaniment and6dB gain; lead silent;5ms fade on both excerpt endings.",
+    "sectionEnvelopeCorrelationsAndOffsetMS": [
+      [
+        0.7083799009001196,
+        3
+      ],
+      [
+        0.848975553649654,
+        5
+      ],
+      [
+        0.8289090372173471,
+        5
+      ],
+      [
+        0.9187696611085453,
+        5
+      ],
+      [
+        0.8524409606363084,
+        5
+      ],
+      [
+        0.8450674071881554,
+        5
+      ]
+    ]
+  },
+  "memory": {
+    "targetLabEstimateBytes": 42410,
+    "assembledInteractiveSections": {
+      "codeBytes": 4654,
+      "screenBSSBytes": 10240,
+      "dataBytes": 50002,
+      "totalBytes": 64896
+    },
+    "note": "Section totals exclude loader and OS overhead. Trace build additionally allocates its buffer."
+  },
+  "knownLimitations": [
+    "Actual hardware has not been tested.",
+    "Target Lab CPU estimate is still rough:7.6 lines vs20 measured.",
+    "Historical bo_traps imported period-slide reference difference of one unit remains open; unchanged by this revision.",
+    "Host and OCS audio are not sample-identical."
+  ],
+  "audioMeasurements": {
+    "Vector Flight - OCS PAL.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.427886962890625,
+      "rmsDBFS": -22.692455291748047,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Listen.mp3": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.8584259152412415,
+      "rmsDBFS": -16.691598892211914,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Host.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.3726397156715393,
+      "rmsDBFS": -23.556774139404297,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Drums A-B.wav": {
+      "decodedFrames": 326400,
+      "seconds": 6.8,
+      "peak": 0.783416748046875,
+      "rmsDBFS": -18.199281692504883
+    }
+  },
+  "drumHostStemMeasurements": {
+    "previous": {
+      "kick": {
+        "first60msRMSDBFS": -17.599924087524414,
+        "next100msRMSDBFS": -21.87391471862793
+      },
+      "snare": {
+        "first60msRMSDBFS": -20.455245971679688,
+        "next100msRMSDBFS": -26.19671058654785
+      }
+    },
+    "current": {
+      "kick": {
+        "first60msRMSDBFS": -16.50790786743164,
+        "next100msRMSDBFS": -19.89470863342285
+      },
+      "snare": {
+        "first60msRMSDBFS": -18.782434463500977,
+        "next100msRMSDBFS": -20.793292999267578
+      }
+    }
+  },
+  "hashes": {
+    "Compose.swift": "b5a757f404b1062b0b296b5af3fff1fd0009c0fa40c053c9c0f5a98a3082d5b3",
+    "Vector Flight.paulinche": "891027547de1d0c230c125664d687216a3a6e5cbd6ab4b7cdc711289dd51a3ae",
+    "VectorFlight": "7d559d8f577da534988236096216cf65ffe13e03d298d24d42de8651394015c1",
+    "Vector Flight - OCS PAL.wav": "c0ab8dc51bc88b76b21e709f1eca79d75986373cbfebafa81f3a026fb9a328c2",
+    "Vector Flight - Listen.mp3": "793170e86d95892f07b5d042df95f7a2eda9617b1424bb4197dbb2d7f9e12141",
+    "Vector Flight - Drums A-B.wav": "e136a804f86e6f53bb50d940cc6e51a964b433b079a898f2a9421ab08308a85c",
+    "README.md": "c352e390baeab19590aec6c045a62b06094ca53b8b49444cbaf82d4dc5facfe9",
+    "Validation/drums-and-lead-20-lines.trace": "96be474745fafd94d733bc745356f6c9eac2bc6041a1c63c47a9966e9f45f9a1",
+    "Validation/target-lab.json": "18561da1a7f66d0778aad6a71692a82b31b741f35fa25b359293bb7f62a28ed4",
+    "OCS/asm/player.asm": "5768e062d8bbdbd457ab14189c8a239f056829f6f8d1add222255f65a895f4ff",
+    "OCS/reference-trace.json": "36a89f66dfdf34b53054fc4327dcc6702d34e4361945f3408e70bd36cbeca490",
+    "../../Sources/PaulincheCore/OCSPlaybackReference.swift": "3b575f9749feeacfdea0fe64942c54e57b141bb1c2f039775106b5cf074d085e",
+    "../../Sources/PaulincheIO/OCSTestProjectExporter.swift": "6a63e86abb325a1eee3726490357f1843aeb6610d514549d2da5a34e5e41b337",
+    "../../Tests/PaulincheCoreTests/OCSPlaybackReferenceTests.swift": "7663a76b3e0c93b3380c9f4efdacad8b7744372cde9b09e2d6ff5507e78b5975",
+    "Previous/Compose-before-drums.swift": "b8c239636434d7d956b206fbe513fdd5b48db2d040d7cfa5b9397c780d24ad14",
+    "Previous/Vector Flight - Before Drums.mp3": "89ca77c0b541b72985e63681e9ccf98915feb5d82cf6ccafa92c2e57cccd3cbb",
+    "Previous/Vector Flight - Before Drums.paulinche": "d9c2ef52c28a798a295e58b868b79dbc859cea0a34674df5c3dff751e78634c6",
+    "Previous/player-optimization-result.json": "d280fbf2e289f61ab25e35c430f85383cae011a9aa0399c6122302af13736bb6"
+  }
+}

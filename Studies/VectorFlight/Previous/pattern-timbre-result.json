@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 3,
+  "validatedOn": "2026-10-21",
+  "studyRevision": "pattern-clock-filter-ring-arpeggio",
+  "baseEngineRevision": "efe7dedf5a3bc862ec965f92345cdd195e75f199",
+  "revisionNote": "Local changes; exact artifact and implementation hashes below. Older Note-clock Vector Flight still exports the same binary.",
+  "song": {
+    "title": "Vector Flight - Four-Voice OCS Study",
+    "channels": 4,
+    "rows": 384,
+    "ticksPerRow": 5,
+    "nominalSeconds": 38.4,
+    "instruments": 9,
+    "externalSamples": 0,
+    "generatedPCMAttacks": 2,
+    "hostTempo": 125,
+    "musicalBPM": 150
+  },
+  "musicalChanges": {
+    "previousDrumsAndLeadPreserved": true,
+    "noteVolumeAndEffectCellsUnchanged": true,
+    "arpeggioInstrument": 2,
+    "bankClock": "pattern",
+    "filter": {
+      "type": "lowPass",
+      "poles": 2,
+      "cutoffStart": 0.3,
+      "cutoffEnd": 0.86,
+      "resonance": 0.45
+    },
+    "ringMod": {
+      "harmonic": 3,
+      "depth": 0.65,
+      "sweepsAcrossBank": true
+    },
+    "sweep": {
+      "loop": "pingPong",
+      "beatsPerDirection": 4,
+      "secondsPerDirection": 1.6,
+      "fullCycleSeconds": 3.2
+    },
+    "envelopesRestartPerNote": true,
+    "runtimeMixingOrExtraVoices": false
+  },
+  "emulator": {
+    "model": "A500",
+    "cpu": "68000",
+    "chipset": "OCS",
+    "video": "PAL",
+    "chipRAMKB": 512,
+    "slowRAMKB": 0,
+    "accuracy": 1,
+    "kickstart": "1.3 rev34.5",
+    "actualHardwareTested": false,
+    "display": "debug"
+  },
+  "deliveredArrangement": {
+    "ticks": 1920,
+    "maximumRasterLines": 20,
+    "rasterHistogram": {
+      "7": 17,
+      "8": 266,
+      "9": 670,
+      "10": 342,
+      "11": 258,
+      "12": 122,
+      "13": 61,
+      "14": 22,
+      "15": 52,
+      "16": 59,
+      "17": 6,
+      "18": 5,
+      "19": 37,
+      "20": 3
+    },
+    "triggers": 487,
+    "droppedEvents": 0,
+    "dmaEnables": 262,
+    "loopRefreshes": 487,
+    "ticksAtMaximum": 3,
+    "worstTicks": [
+      {
+        "frame": 1041,
+        "order": 3,
+        "row": 16,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1121,
+        "order": 3,
+        "row": 32,
+        "tick": 0,
+        "rasterLines": 20
+      },
+      {
+        "frame": 1201,
+        "order": 3,
+        "row": 48,
+        "tick": 0,
+        "rasterLines": 20
+      }
+    ]
+  },
+  "stressFixture": {
+    "ticks": 352,
+    "maximumRasterLines": 25,
+    "rasterHistogram": {
+      "12": 233,
+      "13": 86,
+      "14": 7,
+      "15": 4,
+      "22": 9,
+      "23": 2,
+      "25": 11
+    },
+    "triggers": 88,
+    "droppedEvents": 0,
+    "dmaEnables": 22,
+    "loopRefreshes": 88,
+    "ticksAtMaximum": 11,
+    "worstTicks": [
+      {
+        "frame": 17,
+        "order": 0,
+        "row": 3,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 50,
+        "order": 0,
+        "row": 9,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 83,
+        "order": 0,
+        "row": 15,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 116,
+        "order": 0,
+        "row": 21,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 149,
+        "order": 0,
+        "row": 27,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 182,
+        "order": 0,
+        "row": 33,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 215,
+        "order": 0,
+        "row": 39,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 248,
+        "order": 0,
+        "row": 45,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 281,
+        "order": 0,
+        "row": 51,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 314,
+        "order": 0,
+        "row": 57,
+        "tick": 0,
+        "rasterLines": 25
+      },
+      {
+        "frame": 347,
+        "order": 0,
+        "row": 63,
+        "tick": 0,
+        "rasterLines": 25
+      }
+    ]
+  },
+  "budgetPolicy": {
+    "preferredBelowRasterLines": 20,
+    "hardCeilingRasterLines": 30,
+    "ignoreRasterCannotBypassHardCeiling": true,
+    "measuredScope": "This complete score and A500 configuration; no proof for arbitrary songs."
+  },
+  "fullPassStateParity": {
+    "passed": true,
+    "ticks": 1920,
+    "channels": 4,
+    "comparison": "Generated Swift reference vs newly booted 68000 trace; all ticks and channels"
+  },
+  "stressParity": {
+    "passed": true,
+    "ticks": 352,
+    "channels": 4,
+    "groove": [
+      5,
+      6
+    ],
+    "noteOnlyTriggers": true,
+    "fourSimultaneousPatternClocks": true,
+    "attackAndPitchEnvelopes": true
+  },
+  "validation": {
+    "focusedTestsPassed": true,
+    "focus": [
+      "Pattern anchors and held entries",
+      "Independent note envelopes",
+      "Note-only triggers",
+      "Realtime/offline exact audio identity",
+      "Native codec compatibility",
+      "Target restrictions and memory accounting",
+      "Command mutation",
+      "OCS export and sentinel flags",
+      "Byte-identical bundled resource"
+    ],
+    "fullSuite": {
+      "passed": false,
+      "onlyFailure": "HybridDemoAttackLibraryTests.testInstalledFactoryLibraryBuildsCompleteAttackBank",
+      "reason": "Eight external factory samples absent from the local music folder; all other tests passed.",
+      "missingSamples": [
+        "E-Bass Slap C2.wav",
+        "Piano 3 C4.wav",
+        "Tines-EP 2 C4.wav",
+        "Kora C4.wav",
+        "MusicBox G4.wav",
+        "Kick 909 3.wav",
+        "Snare 909 3.wav",
+        "ClosedHH 909 2.wav"
+      ]
+    },
+    "appManual": [
+      "Restarted current build",
+      "File menu loads bundled demo",
+      "Arpeggio has filter/ring and Pattern clock",
+      "Clock change and Edit > Undo work"
+    ],
+    "boTraps": [
+      "inspect-mod passed",
+      "OCS export passed",
+      "68000 assembly passed"
+    ],
+    "previousNoteClockBinarySHA256": "7d559d8f577da534988236096216cf65ffe13e03d298d24d42de8651394015c1"
+  },
+  "capture": {
+    "sampleRate": 48000,
+    "channels": 2,
+    "backend": "OpenAL Soft wave directly to file; BlackHole unused; system routing unchanged",
+    "trimStartSample": 252019,
+    "trimSampleCount": 1843200,
+    "listeningGainDB": 6,
+    "processing": "Boot trim only for OCS WAV; constant gain for MP3; no limiter, EQ, compression or timing edits"
+  },
+  "memory": {
+    "targetLabEstimateBytes": 46932,
+    "assembledInteractiveSections": {
+      "codeBytes": 4706,
+      "screenBSSBytes": 10240,
+      "dataBytes": 54072,
+      "totalBytes": 69018
+    },
+    "increaseOverPrevious": {
+      "codeBytes": 52,
+      "dataBytes": 4070
+    },
+    "note": "Section totals exclude loader and OS overhead. Trace build adds its buffer and booted with 512 KB Chip RAM."
+  },
+  "knownLimitations": [
+    "Actual hardware untested; raster evidence covers these scores on this emulator configuration.",
+    "Clock is pattern-local rather than song-global.",
+    "OCS Pattern clock currently requires pure wavetable, local instrument memory, fixed speed or explicit groove, and groove-aligned pattern lengths. Target Lab rejects unsupported combinations.",
+    "Target Lab CPU estimate remains rough: 7.6 lines vs 20 measured.",
+    "Historical bo_traps imported period-slide reference difference of one unit remains open.",
+    "Host and OCS audio are not sample-identical."
+  ],
+  "audioMeasurements": {
+    "Vector Flight - OCS PAL.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.425048828125,
+      "rmsDBFS": -22.817604391035072,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Listen.mp3": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.8553100824356079,
+      "rmsDBFS": -16.819509350452684,
+      "lastHalfSecondPeak": 0.0
+    },
+    "Vector Flight - Host.wav": {
+      "decodedFrames": 1843200,
+      "seconds": 38.4,
+      "peak": 0.4302532374858856,
+      "rmsDBFS": -22.381185339234072,
+      "lastHalfSecondPeak": 0.0
+    }
+  },
+  "hashes": {
+    "Compose.swift": "96a5618966629e8c4bbfc1579109b01d13ea34df7cd5f3236704cdeb0a1a6351",
+    "Vector Flight.paulinche": "2c8f2c564f24cbe761a36703f9241e93aef966bc5b3d1c543795200263189c29",
+    "VectorFlight": "aaf0896fa5f77d464b6a1113916811d9d634ff19f7bf424f84d89c9d48af3233",
+    "Vector Flight - OCS PAL.wav": "6a85545940360f262913029f6d6d5306ea9896d18339aa7ee366f3e84362813d",
+    "Vector Flight - Listen.mp3": "556f59cef824bb75418146ebfb9ed9969bd483642cdcc88e43a20130c3b9bce6",
+    "README.md": "63e2b21f84166de4188b70ef96d2c99eddede3f67535b397af23f90ffec3b2db",
+    "Validation/pattern-timbre-20-lines.trace": "c17b00df268de8d8f5b18190fb8c05ce7da2d237dd86e4ccceb87c924dd3d9a8",
+    "Validation/pattern-timbre-stress.paulinche": "7e9e41a561ab52095268f03c6f7c6425587714201bc135172d6a56cab020cff0",
+    "Validation/pattern-timbre-stress-25-lines.trace": "85dd9f36d5d949e91363519da3144b3f12310f5f908f9480bc4a401b3e64d9e8",
+    "Validation/target-lab.json": "c2f24c29f0fe915bc177b1862bbbf757e00c618f43035e8f2b2bae2112fe7f60",
+    "OCS/asm/player.asm": "b14573fddd0f14db9dd8a5a3e97893285c42663f8106da06c41ac8f62499ac6c",
+    "OCS/reference-trace.json": "22a1388809fc801f56771ad97bab407faee411cdaae4e4e61fe83326038bc7b8",
+    "../../Sources/PaulincheCore/Instrument.swift": "2c45f332a4721ba528f1ba24e91585b7fd76be9c3f54cb45f42929101c27b599",
+    "../../Sources/PaulincheCore/WavetableMacroCompiler.swift": "c07fe5b8d874ad08265675f68eaabac8398a3c62a2d479d6fe51562e672a7f93",
+    "../../Sources/PaulincheCore/WavetablePatternTimbre.swift": "4297fca8fe0a0d60c61a6cfe4c1845bef1d90464e9c7664014b76eba358b12ae",
+    "../../Sources/PaulincheCore/OCSPlaybackReference.swift": "01ce9d884ee868e430345920d4e139c85a69bfb863bb8d14271d380dde571aad",
+    "../../Sources/PaulincheCore/TargetLab.swift": "955b6d7c16b2d4a527735cfb3b1f32b97c2b9cf9a9c8a2b8b41f74026d714ca0",
+    "../../Sources/PaulincheEngine/WavetableSynthRuntime.swift": "479f9ff5e1a8fef912a8bf6b77d5859053da70667dd29569141c675bdf6a6b47",
+    "../../Sources/PaulincheEngine/RealtimeSongRenderer.swift": "c60168af1ff84f792e23fb6bf347f515ab3b588a49167e72f8c81240ee804b87",
+    "../../Sources/PaulincheEngine/OfflineRenderer.swift": "4dbd87db1ce1569b4a19885591e65d2249962af3726a502c800bda20e91499b5",
+    "../../Sources/PaulincheIO/OCSTestProjectExporter.swift": "5319be7b33757dc0b6a5c4998c149a3f09c66f6ac421dbf865357e4681b03599",
+    "../../Sources/PaulincheIO/Resources/Vector Flight.paulinche": "2c8f2c564f24cbe761a36703f9241e93aef966bc5b3d1c543795200263189c29",
+    "../../Tests/PaulincheCoreTests/WavetableTimbreClockTests.swift": "2d97c693fc13ff70addefdcfa0c4c52c492376ade7aab2b778a13a6df979adfe",
+    "../../Tests/PaulincheIOTests/BundledDemoProjectTests.swift": "eee4e0acfaad491d326bb91a2054723a4b02e810f1a33f2c73fce417f6398348"
+  }
+}

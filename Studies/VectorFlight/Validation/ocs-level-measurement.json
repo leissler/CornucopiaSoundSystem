@@ -1,0 +1,94 @@
+{
+  "source": "Actual emulated PAL A500 OCS audio via OpenAL Soft wave backend, unity gain, no normalization/limiter",
+  "section": "First two bars of Vector A; four Paula channels retained; non-selected channels set to volume zero",
+  "window": "3.2 seconds per part, first/last 20 ms excluded from RMS to avoid boundary transitions",
+  "trimStartSample": 237639,
+  "measurements": [
+    {
+      "part": "Arp before",
+      "rmsDBFS": -44.52053731538284,
+      "peakDBFS": -26.933158292910726
+    },
+    {
+      "part": "Arp after",
+      "rmsDBFS": -39.34046507541095,
+      "peakDBFS": -26.897897528770187
+    },
+    {
+      "part": "Bass",
+      "rmsDBFS": -28.195913825337303,
+      "peakDBFS": -16.161002076529385
+    },
+    {
+      "part": "Lead",
+      "rmsDBFS": -27.83357985885932,
+      "peakDBFS": -16.664291561143074
+    },
+    {
+      "part": "Drums",
+      "rmsDBFS": -25.50025159776134,
+      "peakDBFS": -12.329013281398577
+    },
+    {
+      "part": "Mix before",
+      "rmsDBFS": -22.181915728192223,
+      "peakDBFS": -7.510787581680707
+    },
+    {
+      "part": "Mix after",
+      "rmsDBFS": -22.129956361564822,
+      "peakDBFS": -7.510158237794762
+    }
+  ],
+  "arpeggioGainDB": 5.180072239971892,
+  "arpeggioBelowLeadDB": 11.506885216551627,
+  "arpeggioBelowDrumsDB": 13.840213477649606,
+  "fullEmbeddedMP3Comparison": [
+    {
+      "section": "Launch",
+      "beforeRMSDBFS": -17.245790936798315,
+      "afterRMSDBFS": -17.14721598917757,
+      "differenceDB": 0.09857494762074381
+    },
+    {
+      "section": "Vector A",
+      "beforeRMSDBFS": -16.234482602053607,
+      "afterRMSDBFS": -16.174592098804602,
+      "differenceDB": 0.05989050324900447
+    },
+    {
+      "section": "Vector B",
+      "beforeRMSDBFS": -16.309005509321825,
+      "afterRMSDBFS": -16.253822874871307,
+      "differenceDB": 0.0551826344505173
+    },
+    {
+      "section": "Ion field",
+      "beforeRMSDBFS": -18.526131699649284,
+      "afterRMSDBFS": -18.52396719316873,
+      "differenceDB": 0.002164506480553996
+    },
+    {
+      "section": "Return",
+      "beforeRMSDBFS": -16.080653874281687,
+      "afterRMSDBFS": -16.024389163429834,
+      "differenceDB": 0.056264710851852584
+    },
+    {
+      "section": "Home vector",
+      "beforeRMSDBFS": -16.978531656643312,
+      "afterRMSDBFS": -16.930366529123,
+      "differenceDB": 0.04816512752031343
+    }
+  ],
+  "appDemoAndStudyByteIdentical": true,
+  "maximumProbeRasterLines": 19,
+  "fullStudyMaximumRasterLines": 20,
+  "comparisonFiles": {
+    "order": "3.2s before, 0.4s pause, 3.2s after",
+    "gainDB": 6,
+    "processing": "Same gain for both; 5ms edge fades, no loudness matching",
+    "arp": "Vector Flight - Arp solo vorher-nachher v3.wav",
+    "mix": "Vector Flight - Mix vorher-nachher v3.wav"
+  }
+}

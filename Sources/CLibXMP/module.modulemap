@@ -1,0 +1,5 @@
+module CLibXMP [system] {
+    header "shim.h"
+    link "xmp"
+    export *
+}

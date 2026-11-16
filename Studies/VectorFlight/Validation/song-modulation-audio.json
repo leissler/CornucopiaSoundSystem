@@ -1,0 +1,17 @@
+{
+  "capture": "FS-UAE A500 OCS PAL, OpenAL wave backend; no audio route changed",
+  "trimStartSample": 255866,
+  "sampleRate": 48000,
+  "frames": 1843200,
+  "durationSeconds": 38.4,
+  "listenGainDB": 6,
+  "source": {
+    "peak": 0.439300537109375,
+    "rmsDBFS": -22.28371557407234
+  },
+  "mp3Decoded": {
+    "peak": 0.8712744116783142,
+    "rmsDBFS": -16.28310354059167
+  },
+  "finalHalfSecondSilent": true
+}

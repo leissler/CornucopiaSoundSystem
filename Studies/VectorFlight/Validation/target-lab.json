@@ -1,0 +1,158 @@
+{
+  "cpu" : {
+    "budgetRasterLines" : 20,
+    "confidence" : "rough model",
+    "worstRasterLines" : 7.6000000000000005
+  },
+  "findings" : [
+    {
+      "message" : "05 - Vector crack snare reaches 29.5 kHz; this is near Paula's practical OCS range.",
+      "severity" : "warning",
+      "subject" : "5 05 - Vector crack snare",
+      "suggestion" : "Keep the high-rate playback only when the extra waveform detail is intentional."
+    },
+    {
+      "message" : "06 - Scanned noise hat reaches 29.5 kHz; this is near Paula's practical OCS range.",
+      "severity" : "warning",
+      "subject" : "6 06 - Scanned noise hat",
+      "suggestion" : "Keep the high-rate playback only when the extra waveform detail is intentional."
+    }
+  ],
+  "instruments" : [
+    {
+      "chipRAMBytes" : 64,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000001",
+      "index" : 0,
+      "maxEffectiveSampleRate" : 12401.73076923077,
+      "mode" : "liveMacro",
+      "name" : "01 - Pulse engine bass",
+      "usedNoteCount" : 12
+    },
+    {
+      "chipRAMBytes" : 1024,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000002",
+      "index" : 1,
+      "maxEffectiveSampleRate" : 18581.60097705775,
+      "mode" : "quantizedLiveMacro",
+      "name" : "02 - Vector filter-ring arp",
+      "usedNoteCount" : 5
+    },
+    {
+      "chipRAMBytes" : 32,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000003",
+      "index" : 2,
+      "maxEffectiveSampleRate" : 20922.590076529596,
+      "mode" : "quantizedLiveMacro",
+      "name" : "03 - Narrow chord",
+      "usedNoteCount" : 4
+    },
+    {
+      "chipRAMBytes" : 328,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000004",
+      "index" : 3,
+      "maxEffectiveSampleRate" : 8287.13785046729,
+      "mode" : "quantizedLiveMacro",
+      "name" : "04 - Vector punch kick",
+      "usedNoteCount" : 1
+    },
+    {
+      "chipRAMBytes" : 5436,
+      "findings" : [
+        {
+          "message" : "05 - Vector crack snare reaches 29.5 kHz; this is near Paula's practical OCS range.",
+          "severity" : "warning",
+          "subject" : "5 05 - Vector crack snare",
+          "suggestion" : "Keep the high-rate playback only when the extra waveform detail is intentional."
+        }
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000005",
+      "index" : 4,
+      "maxEffectiveSampleRate" : 29543.99427344309,
+      "mode" : "quantizedLiveMacro",
+      "name" : "05 - Vector crack snare",
+      "usedNoteCount" : 3
+    },
+    {
+      "chipRAMBytes" : 1024,
+      "findings" : [
+        {
+          "message" : "06 - Scanned noise hat reaches 29.5 kHz; this is near Paula's practical OCS range.",
+          "severity" : "warning",
+          "subject" : "6 06 - Scanned noise hat",
+          "suggestion" : "Keep the high-rate playback only when the extra waveform detail is intentional."
+        }
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000006",
+      "index" : 5,
+      "maxEffectiveSampleRate" : 29527.661539462133,
+      "mode" : "quantizedLiveMacro",
+      "name" : "06 - Scanned noise hat",
+      "usedNoteCount" : 1
+    },
+    {
+      "chipRAMBytes" : 2048,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000007",
+      "index" : 6,
+      "maxEffectiveSampleRate" : 13964.153543307086,
+      "mode" : "quantizedLiveMacro",
+      "name" : "07 - Filter-bank bass",
+      "usedNoteCount" : 10
+    },
+    {
+      "chipRAMBytes" : 1024,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000008",
+      "index" : 7,
+      "maxEffectiveSampleRate" : 20864.08823529412,
+      "mode" : "quantizedLiveMacro",
+      "name" : "08 - Ring-bank response",
+      "usedNoteCount" : 9
+    },
+    {
+      "chipRAMBytes" : 32,
+      "findings" : [
+
+      ],
+      "id" : "56454354-4F52-464C-4947-000000000009",
+      "index" : 8,
+      "maxEffectiveSampleRate" : 21111.488491048593,
+      "mode" : "quantizedLiveMacro",
+      "name" : "09 - Flight lead",
+      "usedNoteCount" : 10
+    }
+  ],
+  "memory" : {
+    "availableBytes" : 524288,
+    "playerReservedBytes" : 24576,
+    "sampleBytes" : 11012,
+    "songDataBytes" : 23722,
+    "usedBytes" : 59310
+  },
+  "profile" : {
+    "chipRAMBytes" : 524288,
+    "id" : "a500-ocs-pal-512k",
+    "playerRasterLineBudget" : 20,
+    "safeMaxSampleRate" : 31389,
+    "title" : "A500 OCS PAL 512K",
+    "videoStandard" : "pal",
+    "warningSampleRate" : 22000
+  },
+  "status" : "warning"
+}
