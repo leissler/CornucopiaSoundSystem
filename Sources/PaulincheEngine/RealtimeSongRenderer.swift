@@ -66,6 +66,9 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
     private var wavetableHeadroom: Double
     private var mutedChannels: Set<Int>
     private var soloedChannels: Set<Int>
+    private var channelIsAudible: [Bool] = []
+    private var channelPanLeft: [Float] = []
+    private var channelPanRight: [Float] = []
     private var voices: [RealtimeChannelVoice]
     private var instrumentMemory: [Int?]
     private var tempo: Int
@@ -146,6 +149,7 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
         // an odd/even groove would flip merely because playback began mid-pattern.
         self.rowStreamIndex = self.rowIndex
         self.channelLevels = Array(repeating: 0, count: song.channelCount)
+        rebuildChannelMixAndPanTables()
     }
 
     public var position: PlaybackPosition {
@@ -209,14 +213,18 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
 
         var left: Float = 0
         var right: Float = 0
-        for channel in voices.indices {
+        let count = voices.count
+        var channel = 0
+        while channel < count {
             let channelSample = voices[channel].render(sampleRate: sampleRate, framesPerEnvelopeTick: currentFramesPerEnvelopeTick, wavetableHeadroom: wavetableHeadroom)
-            let audibleSample = isAudible(channel: channel) ? channelSample : 0
+            let audibleSample = channelIsAudible[channel] ? channelSample : 0
             let absolute = Double(abs(audibleSample))
-            channelLevels[channel] = min(1, max(absolute, channelLevels[channel]))
-            let pan = stereoPan(forChannel: channel)
-            left += audibleSample * Float(pan.left)
-            right += audibleSample * Float(pan.right)
+            if absolute > channelLevels[channel] {
+                channelLevels[channel] = min(1, absolute)
+            }
+            left += audibleSample * channelPanLeft[channel]
+            right += audibleSample * channelPanRight[channel]
+            channel += 1
         }
         framesRemainingInRow -= 1
         framesElapsedInRow += 1
@@ -235,11 +243,14 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
     /// contribute their maximum absolute amplitude; release and peak hold are
     /// deliberately owned by the shared app-level meter ballistics.
     public func beginMeteringInterval() {
-        channelLevels = Array(repeating: 0, count: song.channelCount)
+        for index in channelLevels.indices {
+            channelLevels[index] = 0
+        }
     }
 
     public func setStereoSeparation(_ value: Double) {
         stereoSeparation = Self.clampedStereoSeparation(value)
+        rebuildChannelMixAndPanTables()
     }
 
     public func setWavetableHeadroom(_ value: Double) {
@@ -249,6 +260,7 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
     public func setChannelMix(mutedChannels: Set<Int>, soloedChannels: Set<Int>) {
         self.mutedChannels = Self.normalizedChannels(mutedChannels, channelCount: song.channelCount)
         self.soloedChannels = Self.normalizedChannels(soloedChannels, channelCount: song.channelCount)
+        rebuildChannelMixAndPanTables()
     }
 
     public func setLoopMode(_ mode: LoopMode) {
@@ -293,11 +305,22 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
         }
         mutedChannels = Self.normalizedChannels(mutedChannels, channelCount: song.channelCount)
         soloedChannels = Self.normalizedChannels(soloedChannels, channelCount: song.channelCount)
+        rebuildChannelMixAndPanTables()
+    }
+
+    private func rebuildChannelMixAndPanTables() {
+        let count = max(1, song.channelCount)
+        channelIsAudible = (0..<count).map { channel in
+            guard !mutedChannels.contains(channel) else { return false }
+            return soloedChannels.isEmpty || soloedChannels.contains(channel)
+        }
+        channelPanLeft = (0..<count).map { Float(stereoPan(forChannel: $0).left) }
+        channelPanRight = (0..<count).map { Float(stereoPan(forChannel: $0).right) }
     }
 
     private func isAudible(channel: Int) -> Bool {
-        guard !mutedChannels.contains(channel) else { return false }
-        return soloedChannels.isEmpty || soloedChannels.contains(channel)
+        guard channelIsAudible.indices.contains(channel) else { return false }
+        return channelIsAudible[channel]
     }
 
     private func stereoPan(forChannel channel: Int) -> (left: Double, right: Double) {
@@ -724,11 +747,34 @@ private struct MODPatternLoopState {
     var remaining: Int?
 }
 
+final class PreparedWavetableVoice: @unchecked Sendable {
+    let wavetable: WavetableInstrument
+    let projection: WavetableVoiceEnvelopeProjection
+
+    init(_ wavetable: WavetableInstrument) {
+        self.wavetable = wavetable
+        let macro = WavetableMacroCache.shared.macro(for: wavetable)
+        self.projection = WavetableVoiceEnvelopeProjection(instrument: wavetable, macro: macro)
+    }
+}
+
+final class PreparedSampleVoice: @unchecked Sendable {
+    let sample: SampleInstrument
+
+    init(_ sample: SampleInstrument) {
+        self.sample = sample
+    }
+}
+
 private struct RealtimeChannelVoice {
     var note: Note?
-    var instrument: Instrument?
+    private(set) var instrument: Instrument?
     var instrumentIndex: Int?
-    var wavetableEnvelopeProjection: WavetableVoiceEnvelopeProjection?
+    private var preparedSample: PreparedSampleVoice?
+    private var preparedWavetable: PreparedWavetableVoice?
+    var wavetableEnvelopeProjection: WavetableVoiceEnvelopeProjection? {
+        preparedWavetable?.projection
+    }
     var volume: Double
     var amigaPeriod: Double?
     var portamentoTargetPeriod: Double?
@@ -756,26 +802,57 @@ private struct RealtimeChannelVoice {
     var retriggerTick: Int?
     var sampleOffsetFramesMemory: Int
     var rowEffect: MODRowEffect
-    var phase: Double
+    var phase: Double {
+        didSet { wavetableState.phase = phase }
+    }
     var triggerPhase: Double
-    var elapsedFrames: Double
+    var elapsedFrames: Double {
+        didSet { wavetableState.elapsedFrames = elapsedFrames }
+    }
     var pitchVarianceCents: Double
-    var wavetableBankStartOffsetFrames: Double
-    var wavetableFrameScanPhaseOffsetCycles: Double
+    var wavetableBankStartOffsetFrames: Double {
+        didSet { wavetableState.bankStartOffsetFrames = wavetableBankStartOffsetFrames }
+    }
+    var wavetableFrameScanPhaseOffsetCycles: Double {
+        didSet { wavetableState.frameScanPhaseOffsetCycles = wavetableFrameScanPhaseOffsetCycles }
+    }
     /// Persists WavetableSynthRenderState's loop-wrap frame latch across the
     /// per-sample state rebuild; without it every sample would re-latch and
     /// tick-boundary frame swaps would click mid-cycle again.
-    var wavetableChipFrameIndex: Int?
-    var wavetableBankFrameOverride: Int?
+    var wavetableChipFrameIndex: Int? {
+        get { wavetableState.activeChipFrameIndex }
+        set { wavetableState.activeChipFrameIndex = newValue }
+    }
+    var wavetableBankFrameOverride: Int? {
+        get { wavetableState.bankFrameOverride }
+        set { wavetableState.bankFrameOverride = newValue }
+    }
     /// Pattern bank tick or legacy synced-loop seed, captured at trigger.
     /// Nil keeps the classic per-note phase.
-    var wavetableChipLoopAnchorTick: Int?
+    var wavetableChipLoopAnchorTick: Int? {
+        get { wavetableState.chipLoopAnchorTick }
+        set { wavetableState.chipLoopAnchorTick = newValue }
+    }
     var wavetableReleaseRequested = false
-    var wavetableReleaseElapsedFrames: Double?
-    var wavetableReleaseStartEnvelopeLevel = 1.0
-    var wavetableIsFinished = false
+    var wavetableReleaseElapsedFrames: Double? {
+        get { wavetableState.releaseElapsedFrames }
+        set { wavetableState.releaseElapsedFrames = newValue }
+    }
+    var wavetableReleaseStartEnvelopeLevel: Double {
+        get { wavetableState.releaseStartEnvelopeLevel }
+        set { wavetableState.releaseStartEnvelopeLevel = newValue }
+    }
+    var wavetableIsFinished: Bool {
+        get { wavetableState.isFinished }
+        set { wavetableState.isFinished = newValue }
+    }
+    private var wavetableState: WavetableSynthRenderState
     private var phaseIncrementCacheKey: SamplePhaseIncrementCacheKey?
     private var phaseIncrementCacheValue: Double
+    private var cachedTrackerPeriodNote: UInt16 = 0
+    private var cachedTrackerAmigaPeriod: Double = .nan
+    private var cachedTrackerVibratoOffset: Double = .nan
+    private var cachedTrackerSemitoneOffset: Double = 0
 
     /// EC0/ECy used to slam volume straight to 0, which is an instantaneous amplitude
     /// jump — audible as a click/pop, worst on a wavetable voice sustaining near full
@@ -822,10 +899,16 @@ private struct RealtimeChannelVoice {
         self.note = note
         self.instrument = instrument
         self.instrumentIndex = instrumentIndex
-        if case let .wavetable(wavetable) = instrument {
-            self.wavetableEnvelopeProjection = WavetableVoiceEnvelopeProjection(instrument: wavetable)
-        } else {
-            self.wavetableEnvelopeProjection = nil
+        switch instrument {
+            case let .sample(sample):
+                self.preparedSample = PreparedSampleVoice(sample)
+                self.preparedWavetable = nil
+            case let .wavetable(wavetable):
+                self.preparedSample = nil
+                self.preparedWavetable = PreparedWavetableVoice(wavetable)
+            case nil:
+                self.preparedSample = nil
+                self.preparedWavetable = nil
         }
         self.volume = volume
         self.amigaPeriod = amigaPeriod
@@ -857,6 +940,12 @@ private struct RealtimeChannelVoice {
         self.pitchVarianceCents = pitchVarianceCents
         self.wavetableBankStartOffsetFrames = wavetableBankStartOffsetFrames
         self.wavetableFrameScanPhaseOffsetCycles = wavetableFrameScanPhaseOffsetCycles
+        self.wavetableState = WavetableSynthRenderState(
+            phase: phase,
+            elapsedFrames: elapsedFrames,
+            bankStartOffsetFrames: wavetableBankStartOffsetFrames,
+            frameScanPhaseOffsetCycles: wavetableFrameScanPhaseOffsetCycles
+        )
         self.phaseIncrementCacheKey = nil
         self.phaseIncrementCacheValue = 0
     }
@@ -868,11 +957,19 @@ private struct RealtimeChannelVoice {
     mutating func setInstrument(_ instrument: Instrument?, index: Int?) {
         self.instrument = instrument
         self.instrumentIndex = index
-        if case let .wavetable(wavetable) = instrument {
-            wavetableEnvelopeProjection = WavetableVoiceEnvelopeProjection(instrument: wavetable)
-        } else {
-            wavetableEnvelopeProjection = nil
+        switch instrument {
+            case let .sample(sample):
+                preparedSample = PreparedSampleVoice(sample)
+                preparedWavetable = nil
+            case let .wavetable(wavetable):
+                preparedSample = nil
+                preparedWavetable = PreparedWavetableVoice(wavetable)
+            case nil:
+                preparedSample = nil
+                preparedWavetable = nil
         }
+        wavetableState.cachedBodyTick = Int.min
+        wavetableState.cachedTargetNote = .nan
     }
 
     func playbackTone(
@@ -1194,20 +1291,22 @@ private struct RealtimeChannelVoice {
             phase = triggerPhase
             elapsedFrames = 0
             wavetableChipFrameIndex = nil
+            wavetableState.cachedBodyTick = Int.min
         }
     }
 
     mutating func render(sampleRate: Double, framesPerEnvelopeTick: Double, wavetableHeadroom: Double = WavetableInstrument.defaultOscillatorHeadroom) -> Float {
-        guard let note, let instrument else { return 0 }
-        switch instrument {
-            case let .sample(sample):
-                return render(sample: sample, note: note, sampleRate: sampleRate, framesPerEnvelopeTick: framesPerEnvelopeTick)
-            case let .wavetable(wavetable):
-                return render(wavetable: wavetable, note: note, sampleRate: sampleRate, headroom: wavetableHeadroom)
+        guard let note else { return 0 }
+        if let preparedWavetable {
+            return render(preparedWavetable: preparedWavetable, note: note, sampleRate: sampleRate, headroom: wavetableHeadroom)
         }
+        if let preparedSample {
+            return render(sample: preparedSample.sample, note: note, sampleRate: sampleRate, framesPerEnvelopeTick: framesPerEnvelopeTick)
+        }
+        return 0
     }
 
-    private mutating func render(sample: SampleInstrument, note: Note, sampleRate: Double, framesPerEnvelopeTick: Double) -> Float {
+    private mutating func render(sample: borrowing SampleInstrument, note: Note, sampleRate: Double, framesPerEnvelopeTick: Double) -> Float {
         guard !sample.frames.isEmpty else { return 0 }
         wrapSamplePhaseIfNeeded(sample)
         guard phase >= 0, phase < Double(sample.effectiveEndFrame) else { return 0 }
@@ -1220,7 +1319,7 @@ private struct RealtimeChannelVoice {
         return value
     }
 
-    private func interpolatedFrame(in sample: SampleInstrument) -> Float {
+    private func interpolatedFrame(in sample: borrowing SampleInstrument) -> Float {
         let lowerIndex = Int(phase)
         guard sample.frames.indices.contains(lowerIndex) else { return 0 }
         let fraction = Float(phase - Double(lowerIndex))
@@ -1230,7 +1329,7 @@ private struct RealtimeChannelVoice {
         return lower + ((upper - lower) * fraction)
     }
 
-    private mutating func phaseIncrement(for sample: SampleInstrument, note: Note, outputSampleRate: Double) -> Double {
+    private mutating func phaseIncrement(for sample: borrowing SampleInstrument, note: Note, outputSampleRate: Double) -> Double {
         let key = SamplePhaseIncrementCacheKey(
             sourceKind: SamplePhaseIncrementCacheKey.sourceKindValue(sample.source),
             sourceSampleRate: sample.metadata.sampleRate,
@@ -1253,7 +1352,7 @@ private struct RealtimeChannelVoice {
         return value
     }
 
-    private func uncachedPhaseIncrement(for sample: SampleInstrument, note: Note, outputSampleRate: Double) -> Double {
+    private mutating func uncachedPhaseIncrement(for sample: borrowing SampleInstrument, note: Note, outputSampleRate: Double) -> Double {
         if sample.source?.kind == .importedMOD, let amigaPeriod, amigaPeriod > 0 {
             let arpeggioRatio = pow(2.0, Double(arpeggioSemitoneOffset) / 12.0)
             let arpeggioPeriod = amigaPeriod / arpeggioRatio
@@ -1267,7 +1366,7 @@ private struct RealtimeChannelVoice {
             + (Double(sample.finetune) / 128.0)
             + (Double(sample.fineTuneCents) / 100.0)
             + (pitchVarianceCents / 100.0)
-            + trackerPeriodSemitoneOffset(for: note)
+            + cachedTrackerPeriodSemitoneOffset(for: note)
         let pitchRatio = pow(2.0, tunedSemitones / 12.0)
         return pitchRatio * sourceRate / outputSampleRate
     }
@@ -1276,6 +1375,22 @@ private struct RealtimeChannelVoice {
         guard let amigaPeriod else { return 0 }
         let effectivePeriod = max(1, amigaPeriod + vibratoPeriodOffset)
         return 12.0 * log2(Double(note.amigaPeriod) / effectivePeriod)
+    }
+
+    private mutating func cachedTrackerPeriodSemitoneOffset(for note: Note) -> Double {
+        guard let amigaPeriod else { return 0 }
+        if note.amigaPeriod == cachedTrackerPeriodNote,
+           amigaPeriod == cachedTrackerAmigaPeriod,
+           vibratoPeriodOffset == cachedTrackerVibratoOffset {
+            return cachedTrackerSemitoneOffset
+        }
+        let effectivePeriod = max(1, amigaPeriod + vibratoPeriodOffset)
+        let offset = 12.0 * log2(Double(note.amigaPeriod) / effectivePeriod)
+        cachedTrackerPeriodNote = note.amigaPeriod
+        cachedTrackerAmigaPeriod = amigaPeriod
+        cachedTrackerVibratoOffset = vibratoPeriodOffset
+        cachedTrackerSemitoneOffset = offset
+        return offset
     }
 
     private func volumeEnvelopeMultiplier(_ envelope: SampleVolumeEnvelope?, elapsedFrames: Double, framesPerEnvelopeTick: Double) -> Double {
@@ -1319,7 +1434,7 @@ private struct RealtimeChannelVoice {
         return Double(points.last?.value ?? 64)
     }
 
-    private mutating func wrapSamplePhaseIfNeeded(_ sample: SampleInstrument) {
+    private mutating func wrapSamplePhaseIfNeeded(_ sample: borrowing SampleInstrument) {
         guard let loop = sample.loop else { return }
         let start = Double(min(max(0, loop.startFrame), max(0, sample.frames.count - 1)))
         let end = Double(min(max(loop.endFrame, loop.startFrame), sample.effectiveEndFrame))
@@ -1334,46 +1449,32 @@ private struct RealtimeChannelVoice {
         }
     }
 
-    private mutating func render(wavetable: WavetableInstrument, note: Note, sampleRate: Double, headroom: Double) -> Float {
-        guard !wavetable.frames.isEmpty, wavetable.frameSize > 0 else { return 0 }
+    private mutating func render(preparedWavetable: PreparedWavetableVoice, note: Note, sampleRate: Double, headroom: Double) -> Float {
+        guard !preparedWavetable.wavetable.frames.isEmpty, preparedWavetable.wavetable.frameSize > 0 else { return 0 }
         let effectiveVolume = min(1, max(0, volume + tremoloVolumeOffset)) * (rhythmicGateOpen ? 1 : 0)
-        var state = WavetableSynthRenderState(
-            phase: phase,
-            elapsedFrames: elapsedFrames,
-            releaseElapsedFrames: wavetableReleaseElapsedFrames,
-            releaseStartEnvelopeLevel: wavetableReleaseStartEnvelopeLevel,
-            isFinished: wavetableIsFinished,
-            activeChipFrameIndex: wavetableChipFrameIndex,
-            chipLoopAnchorTick: wavetableChipLoopAnchorTick,
-            bankStartOffsetFrames: wavetableBankStartOffsetFrames,
-            frameScanPhaseOffsetCycles: wavetableFrameScanPhaseOffsetCycles,
-            bankFrameOverride: wavetableBankFrameOverride
-        )
         if wavetableReleaseRequested {
             WavetableSynthRuntime.beginRelease(
-                wavetable: wavetable,
-                state: &state,
+                wavetable: preparedWavetable.wavetable,
+                state: &wavetableState,
                 sampleRate: sampleRate
             )
             wavetableReleaseRequested = false
         }
+        let semitoneOffset = Double(arpeggioSemitoneOffset)
+            + (pitchVarianceCents / 100.0)
+            + cachedTrackerPeriodSemitoneOffset(for: note)
         let value = WavetableSynthRuntime.render(
-            wavetable: wavetable,
+            wavetable: preparedWavetable.wavetable,
+            macro: preparedWavetable.projection.chipMacro,
             midiNote: note.midiNote,
-            state: &state,
+            state: &wavetableState,
             sampleRate: sampleRate,
             volume: effectiveVolume,
-            semitoneOffset: Double(arpeggioSemitoneOffset)
-                + (pitchVarianceCents / 100.0)
-                + trackerPeriodSemitoneOffset(for: note),
+            semitoneOffset: semitoneOffset,
             headroom: headroom
         )
-        phase = state.phase
-        elapsedFrames = state.elapsedFrames
-        wavetableReleaseElapsedFrames = state.releaseElapsedFrames
-        wavetableReleaseStartEnvelopeLevel = state.releaseStartEnvelopeLevel
-        wavetableIsFinished = state.isFinished
-        wavetableChipFrameIndex = state.activeChipFrameIndex
+        phase = wavetableState.phase
+        elapsedFrames = wavetableState.elapsedFrames
         return value
     }
 }

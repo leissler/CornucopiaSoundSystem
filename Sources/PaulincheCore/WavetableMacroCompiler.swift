@@ -372,7 +372,7 @@ public enum WavetableMacroCompiler {
     }
 
     private static func pwmDrivesBank(_ instrument: WavetableInstrument) -> Bool {
-        ChipWaveform.pwmCapable.contains(instrument.waveform)
+        instrument.waveform.isPWMCapable
             && instrument.synthProgram.pwm.isEnabled
             && instrument.frameCount > 1
             && !instrument.timbre.isActive
@@ -452,21 +452,42 @@ public enum WavetableMacroCompiler {
 public final class WavetableMacroCache: @unchecked Sendable {
     public static let shared = WavetableMacroCache()
 
+    private struct CacheKey: Equatable {
+        var waveform: ChipWaveform
+        var frameCount: Int
+        var frameSize: Int
+        var frameSamplesCount: Int
+        var duty: Double
+        var timbreIsActive: Bool
+        var synthProgram: WavetableSynthProgram
+
+        init(_ instrument: WavetableInstrument) {
+            self.waveform = instrument.waveform
+            self.frameCount = instrument.frameCount
+            self.frameSize = instrument.frameSize
+            self.frameSamplesCount = instrument.frames.count
+            self.duty = instrument.duty
+            self.timbreIsActive = instrument.timbre.isActive
+            self.synthProgram = instrument.synthProgram
+        }
+    }
+
     private let lock = NSLock()
-    private var storage: [UUID: (instrument: WavetableInstrument, macro: WavetableTickMacro)] = [:]
+    private var storage: [UUID: (key: CacheKey, macro: WavetableTickMacro)] = [:]
     private let capacity = 256
 
     public func macro(for instrument: WavetableInstrument) -> WavetableTickMacro {
+        let key = CacheKey(instrument)
         lock.lock()
         defer { lock.unlock() }
-        if let cached = storage[instrument.id], cached.instrument == instrument {
+        if let cached = storage[instrument.id], cached.key == key {
             return cached.macro
         }
         let macro = WavetableMacroCompiler.compile(instrument)
         if storage.count >= capacity {
             storage.removeAll(keepingCapacity: true)
         }
-        storage[instrument.id] = (instrument, macro)
+        storage[instrument.id] = (key, macro)
         return macro
     }
 }

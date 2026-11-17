@@ -121,8 +121,8 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
     /// The engine stays hot across transport stops (the source node renders silence
     /// when no song is active) so pressing Play never pays the audio-hardware
     /// spin-up cost. Call this once at app start to move that cost to launch.
-    public func prewarm() {
-        try? ensureEngineRunning()
+    public func prewarm(startHost: Bool = true) {
+        try? ensureEngineRunning(startHost: startHost)
     }
 
     public func play(
@@ -303,7 +303,7 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
         waveformCapture.snapshot(frameCount: frameCount)
     }
 
-    private func ensureEngineRunning() throws {
+    private func ensureEngineRunning(startHost: Bool = true) throws {
         engineSetupLock.lock()
         defer { engineSetupLock.unlock() }
 
@@ -323,6 +323,10 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
                         self.waveformCapture.endCapture()
                     }
                 }
+                let leftBuffer = buffers.count >= 2 ? buffers[0].mData?.assumingMemoryBound(to: Float.self) : nil
+                let rightBuffer = buffers.count >= 2 ? buffers[1].mData?.assumingMemoryBound(to: Float.self) : nil
+                let interleavedBuffer = buffers.count < 2 ? buffers.first?.mData?.assumingMemoryBound(to: Float.self) : nil
+                let interleavedChannels = buffers.first.map { max(1, Int($0.mNumberChannels)) } ?? 1
                 renderer.beginMeteringInterval()
                 for frame in 0..<Int(frameCount) {
                     let left: Float
@@ -339,16 +343,13 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
                         self.waveformCapture.write(left: left, right: right)
                     }
                     if buffers.count >= 2 {
-                        for (index, buffer) in buffers.enumerated() {
-                            guard let data = buffer.mData else { continue }
-                            data.assumingMemoryBound(to: Float.self)[frame] = index == 0 ? left : right
-                        }
-                    } else if let buffer = buffers.first, let data = buffer.mData {
-                        let channels = max(1, Int(buffer.mNumberChannels))
-                        let output = data.assumingMemoryBound(to: Float.self)
-                        output[frame * channels] = left
-                        if channels > 1 {
-                            output[frame * channels + 1] = right
+                        leftBuffer?[frame] = left
+                        rightBuffer?[frame] = right
+                    } else if let output = interleavedBuffer {
+                        let baseIndex = frame * interleavedChannels
+                        output[baseIndex] = left
+                        if interleavedChannels > 1 {
+                            output[baseIndex + 1] = right
                         }
                     }
                 }
@@ -363,7 +364,9 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
             host.attach(node, format: format)
         }
 
-        try host.ensureRunning()
+        if startHost {
+            try host.ensureRunning()
+        }
     }
 
     /// Runs on the audio render thread. Falls back to a silent cycle instead of

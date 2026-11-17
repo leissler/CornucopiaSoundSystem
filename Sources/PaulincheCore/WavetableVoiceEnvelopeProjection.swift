@@ -5,13 +5,13 @@ import Foundation
 /// type because it needs an explicit note-off event and voice state.
 public struct WavetableVoiceEnvelopeProjection: Equatable, Sendable {
     public let naturalEndSeconds: Double?
+    public let chipMacro: WavetableTickMacro
 
     private let envelope: WavetableAmplitudeEnvelope
-    private let chipMacro: WavetableTickMacro
 
-    public init(instrument: WavetableInstrument) {
+    public init(instrument: WavetableInstrument, macro: WavetableTickMacro? = nil) {
         self.envelope = instrument.synthProgram.amplitudeEnvelope
-        self.chipMacro = WavetableMacroCompiler.compile(instrument)
+        self.chipMacro = macro ?? WavetableMacroCache.shared.macro(for: instrument)
 
         guard envelope.isEnabled, envelope.sustain <= 0.000_001 else {
             self.naturalEndSeconds = nil

@@ -37,8 +37,21 @@ public final class WaveformCaptureBuffer: @unchecked Sendable {
 
     public func reset() {
         lock.lock()
-        for index in ringBuffer.indices {
-            ringBuffer[index] = 0
+        if writeFrame > 0 {
+            ringBuffer.withUnsafeMutableBufferPointer { buffer in
+                guard let base = buffer.baseAddress else { return }
+                memset(base, 0, buffer.count * MemoryLayout<Float>.size)
+            }
+            writeFrame = 0
+        }
+        lock.unlock()
+    }
+
+    func resetIfActiveFromAudioThread() {
+        guard writeFrame > 0, lock.try() else { return }
+        ringBuffer.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            memset(base, 0, buffer.count * MemoryLayout<Float>.size)
         }
         writeFrame = 0
         lock.unlock()
@@ -53,11 +66,17 @@ public final class WaveformCaptureBuffer: @unchecked Sendable {
         let actualCount = min(frameCount, availableFrames)
         guard actualCount > 0 else { return [] }
         var result = [Float](repeating: 0, count: actualCount * 2)
-        let startFrame = writeFrame - actualCount
-        for frame in 0..<actualCount {
-            let sourceIndex = ((startFrame + frame) % capacity) * 2
-            result[frame * 2] = ringBuffer[sourceIndex]
-            result[frame * 2 + 1] = ringBuffer[sourceIndex + 1]
+        let startFrame = (writeFrame - actualCount) % capacity
+        let firstFrames = min(actualCount, capacity - startFrame)
+        let secondFrames = actualCount - firstFrames
+        ringBuffer.withUnsafeBufferPointer { source in
+            result.withUnsafeMutableBufferPointer { destination in
+                guard let src = source.baseAddress, let dst = destination.baseAddress else { return }
+                memcpy(dst, src + startFrame * 2, firstFrames * 2 * MemoryLayout<Float>.size)
+                if secondFrames > 0 {
+                    memcpy(dst + firstFrames * 2, src, secondFrames * 2 * MemoryLayout<Float>.size)
+                }
+            }
         }
         return result
     }

@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 
 /// Paula is mono, and so is every `SampleInstrument` in the model — AU output
@@ -13,15 +14,14 @@ enum MonoDownmix {
         guard channelCount > 0, frameCount > 0 else { return [] }
 
         var result = [Float](repeating: 0, count: frameCount)
-        for channel in 0..<channelCount {
-            let channelPointer = channelData[channel]
-            for frame in 0..<frameCount {
-                result[frame] += channelPointer[frame]
+        let length = vDSP_Length(frameCount)
+        result.withUnsafeMutableBufferPointer { dstBuffer in
+            guard let dst = dstBuffer.baseAddress else { return }
+            for channel in 0..<channelCount {
+                vDSP_vadd(dst, 1, channelData[channel], 1, dst, 1, length)
             }
-        }
-        let scale = 1 / Float(channelCount)
-        for frame in 0..<frameCount {
-            result[frame] *= scale
+            var scale = 1 / Float(channelCount)
+            vDSP_vsmul(dst, 1, &scale, dst, 1, length)
         }
         return result
     }

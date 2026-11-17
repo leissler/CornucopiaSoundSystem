@@ -82,3 +82,41 @@ struct PatternWaveformLaneCache {
         return snapshot
     }
 }
+
+struct PatternGhostFlagCache {
+    private struct Inputs: Equatable {
+        var pattern: Pattern
+        var instruments: [Instrument]
+        var tempo: Int
+        var speed: Int
+        var groove: [Int]
+        var channelCount: Int
+
+        init(pattern: Pattern, song: PaulincheSong) {
+            self.pattern = pattern
+            self.instruments = song.instruments
+            self.tempo = song.tempo
+            self.speed = song.speed
+            self.groove = song.groove
+            self.channelCount = song.channelCount
+        }
+    }
+
+    private var inputs: Inputs?
+    private var cachedFlags: [PatternGhostFlag] = []
+
+    mutating func flags(pattern: Pattern, song: PaulincheSong) -> [PatternGhostFlag] {
+        let currentInputs = Inputs(pattern: pattern, song: song)
+        if inputs == currentInputs {
+            return cachedFlags
+        }
+        let analyzed = PaulinchePerformanceDiagnostics.measure("PatternGhostFlags.analyze") {
+            PatternGhostFlagAnalyzer.analyze(pattern: pattern, song: song)
+        }
+        let normalizedChannelCount = max(1, song.channelCount)
+        let filtered = analyzed.filter { $0.channel >= 0 && $0.channel < normalizedChannelCount }
+        inputs = currentInputs
+        cachedFlags = filtered
+        return filtered
+    }
+}

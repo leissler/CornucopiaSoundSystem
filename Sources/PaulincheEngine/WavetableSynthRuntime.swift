@@ -24,6 +24,20 @@ struct WavetableSynthRenderState {
     /// (clicking) swap. Nil latches the current tick's frame on first render.
     var activeChipFrameIndex: Int?
     var bankFrameOverride: Int?
+    var cachedBodyTick = Int.min
+    var cachedBankFrameOverride: Int?
+    var cachedChipLoopAnchorTick: Int?
+    var cachedPatternTimbre = false
+    var cachedPeriodScale = WavetableTickMacro.Entry.unityPeriodScale
+    var cachedAmplitude = 1.0
+    var cachedVariedFrameIndex = 0
+    var cachedTargetNote = Double.nan
+    var cachedSampleRate = Double.nan
+    var cachedBaseFrequency = 0.0
+    var cachedAttackSourceIncrement = 0.0
+    var cachedAttackDurationFrames = 0.0
+    var cachedCrossfadeFrames = 0.0
+    var cachedCrossfadeStartFrame = 0.0
 
     init(
         phase: Double,
@@ -68,7 +82,7 @@ enum WavetableSynthRuntime {
     /// The current A-D-S level is captured once, so releasing during attack or
     /// decay can never jump upward before fading to silence.
     static func beginRelease(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
         state: inout WavetableSynthRenderState,
         sampleRate: Double
     ) {
@@ -82,7 +96,8 @@ enum WavetableSynthRuntime {
     }
 
     static func render(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
+        macro: WavetableTickMacro? = nil,
         midiNote: Int,
         state: inout WavetableSynthRenderState,
         sampleRate: Double,
@@ -97,19 +112,22 @@ enum WavetableSynthRuntime {
             midiNote: midiNote,
             elapsedFrames: state.elapsedFrames,
             sampleRate: sampleRate,
-            semitoneOffset: semitoneOffset
+            semitoneOffset: semitoneOffset,
+            state: &state
         )
-        let attackValue = attackPlayback.flatMap { playback -> Float? in
-            guard let attack = wavetable.attack,
-                  playback.sourcePosition < Double(attack.effectiveEndFrame)
-            else { return nil }
-            return interpolatedAttackValue(attack, position: playback.sourcePosition) * Float(attack.level)
+        let attackValue: Float? = if let attackPlayback,
+                                     let attack = wavetable.attack,
+                                     attackPlayback.sourcePosition < Double(attack.effectiveEndFrame) {
+            interpolatedAttackValue(attack, position: attackPlayback.sourcePosition) * Float(attack.level)
+        } else {
+            nil
         }
         let shouldRenderBody = attackPlayback == nil
             || state.elapsedFrames >= (attackPlayback?.crossfadeStartFrame ?? 0)
         let bodyValue = shouldRenderBody
             ? renderBody(
                 wavetable: wavetable,
+                macro: macro,
                 midiNote: midiNote,
                 bodyElapsedFrames: attackPlayback?.bodyElapsedFrames ?? state.elapsedFrames,
                 state: &state,
@@ -143,7 +161,7 @@ enum WavetableSynthRuntime {
     /// phase alone is useless telemetry: sampled at UI rate it aliases into
     /// jitter, and during the attack it never moves at all.
     static func playheadTelemetry(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
         midiNote: Int,
         phase: Double,
         elapsedFrames: Double,
@@ -151,12 +169,14 @@ enum WavetableSynthRuntime {
         sampleRate: Double,
         semitoneOffset: Double
     ) -> AuditionPlayhead {
+        var scratchState = WavetableSynthRenderState(phase: phase, elapsedFrames: elapsedFrames)
         if let playback = attackPlayback(
             wavetable: wavetable,
             midiNote: midiNote,
             elapsedFrames: elapsedFrames,
             sampleRate: sampleRate,
-            semitoneOffset: semitoneOffset
+            semitoneOffset: semitoneOffset,
+            state: &scratchState
         ), playback.durationFrames > 0, elapsedFrames < playback.durationFrames {
             return AuditionPlayhead(segment: .attack, progress: elapsedFrames / playback.durationFrames)
         }
@@ -169,38 +189,75 @@ enum WavetableSynthRuntime {
     }
 
     private static func renderBody(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
+        macro providedMacro: WavetableTickMacro?,
         midiNote: Int,
         bodyElapsedFrames: Double,
         state: inout WavetableSynthRenderState,
         sampleRate: Double,
         semitoneOffset: Double
     ) -> Float {
-
-        let macro = WavetableMacroCache.shared.macro(for: wavetable)
-        let tick = Int(bodyElapsedFrames * WavetableMacroCompiler.tickRate / max(1, sampleRate))
+        let safeSampleRate = max(1, sampleRate)
+        let tick = Int(bodyElapsedFrames * WavetableMacroCompiler.tickRate / safeSampleRate)
         let patternTimbre = wavetable.synthProgram.timbreClock == .pattern
-        let macroTick = macro.entryIndex(atTick: tick, anchorTick: patternTimbre ? nil : state.chipLoopAnchorTick)
-        let entry = macro.entries[macroTick]
-        let timbreTick = patternTimbre
-            ? macro.entryIndex(atTick: tick + (state.chipLoopAnchorTick ?? 0), anchorTick: nil)
-            : macroTick
-        // The variance lookup wants the wall-clock time this entry stands
-        // for, which is its index scaled back up by the entry hold length.
-        let variedFrameIndex = state.bankFrameOverride ?? WavetableMacroCompiler.frameIndex(
-            for: wavetable,
-            seconds: Double(macro.bankTick(atEntry: timbreTick)) / WavetableMacroCompiler.tickRate,
-            bankStartOffsetFrames: state.bankStartOffsetFrames,
-            frameScanPhaseOffsetCycles: state.frameScanPhaseOffsetCycles
-        )
+        if tick != state.cachedBodyTick
+            || state.bankFrameOverride != state.cachedBankFrameOverride
+            || state.chipLoopAnchorTick != state.cachedChipLoopAnchorTick
+            || patternTimbre != state.cachedPatternTimbre
+        {
+            let macro: WavetableTickMacro
+            if let providedMacro {
+                macro = providedMacro
+            } else {
+                macro = WavetableMacroCache.shared.macro(for: copy wavetable)
+            }
+            let macroTick = macro.entryIndex(atTick: tick, anchorTick: patternTimbre ? nil : state.chipLoopAnchorTick)
+            let entry = macro.entries[macroTick]
+            let timbreTick = patternTimbre
+                ? macro.entryIndex(atTick: tick + (state.chipLoopAnchorTick ?? 0), anchorTick: nil)
+                : macroTick
+            // The variance lookup wants the wall-clock time this entry stands
+            // for, which is its index scaled back up by the entry hold length.
+            let variedFrameIndex: Int
+            if let override = state.bankFrameOverride {
+                variedFrameIndex = override
+            } else if !patternTimbre,
+                      macro.bankTiming == nil,
+                      state.bankStartOffsetFrames == 0,
+                      state.frameScanPhaseOffsetCycles == 0 {
+                variedFrameIndex = entry.frameIndex
+            } else {
+                variedFrameIndex = WavetableMacroCompiler.frameIndex(
+                    for: copy wavetable,
+                    seconds: Double(macro.bankTick(atEntry: timbreTick)) / WavetableMacroCompiler.tickRate,
+                    bankStartOffsetFrames: state.bankStartOffsetFrames,
+                    frameScanPhaseOffsetCycles: state.frameScanPhaseOffsetCycles
+                )
+            }
+            state.cachedBodyTick = tick
+            state.cachedBankFrameOverride = state.bankFrameOverride
+            state.cachedChipLoopAnchorTick = state.chipLoopAnchorTick
+            state.cachedPatternTimbre = patternTimbre
+            state.cachedPeriodScale = entry.periodScale
+            state.cachedAmplitude = Double(entry.volumeScale) / Double(WavetableTickMacro.Entry.unityVolumeScale)
+            state.cachedVariedFrameIndex = variedFrameIndex
+        }
 
-        let baseFrequency = midiFrequency(Double(midiNote) + semitoneOffset + wavetable.tuningSemitones)
-        let frequency = baseFrequency * Double(WavetableTickMacro.Entry.unityPeriodScale) / Double(entry.periodScale)
+        let targetNote = Double(midiNote) + semitoneOffset + wavetable.tuningSemitones
+        if targetNote != state.cachedTargetNote || safeSampleRate != state.cachedSampleRate {
+            state.cachedTargetNote = targetNote
+            state.cachedSampleRate = safeSampleRate
+            state.cachedBaseFrequency = midiFrequency(targetNote)
+            state.cachedAttackSourceIncrement = 0
+        }
+        let baseFrequency = state.cachedBaseFrequency
+        let frequency = baseFrequency * Double(WavetableTickMacro.Entry.unityPeriodScale) / Double(state.cachedPeriodScale)
+        let variedFrameIndex = state.cachedVariedFrameIndex
         let frameIndex = state.activeChipFrameIndex ?? variedFrameIndex
         let value = chipFrameValue(wavetable: wavetable, frameIndex: frameIndex, phase: state.phase)
-        let amplitude = Double(entry.volumeScale) / Double(WavetableTickMacro.Entry.unityVolumeScale)
+        let amplitude = state.cachedAmplitude
 
-        let advancedPhase = state.phase + (frequency / max(1, sampleRate))
+        let advancedPhase = state.phase + (frequency / safeSampleRate)
         if advancedPhase >= 1 || state.activeChipFrameIndex == nil {
             state.activeChipFrameIndex = variedFrameIndex
         }
@@ -209,11 +266,12 @@ enum WavetableSynthRuntime {
     }
 
     private static func attackPlayback(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
         midiNote: Int,
         elapsedFrames: Double,
         sampleRate: Double,
-        semitoneOffset: Double
+        semitoneOffset: Double,
+        state: inout WavetableSynthRenderState
     ) -> AttackPlayback? {
         guard let attack = wavetable.attack,
               !attack.frames.isEmpty,
@@ -221,19 +279,38 @@ enum WavetableSynthRuntime {
               attack.metadata.sampleRate > 0
         else { return nil }
 
+        let safeSampleRate = max(1, sampleRate)
         let targetNote = Double(midiNote) + semitoneOffset + wavetable.tuningSemitones
-        let attackSemitones = targetNote
-            - Double(attack.rootNote.midiNote)
-            + (Double(attack.fineTuneCents) / 100)
-        let sourceIncrement = attack.metadata.sampleRate / max(1, sampleRate)
-            * pow(2, attackSemitones / 12)
-        guard sourceIncrement > 0 else { return nil }
+        if targetNote != state.cachedTargetNote
+            || safeSampleRate != state.cachedSampleRate
+            || state.cachedAttackSourceIncrement <= 0
+        {
+            let attackSemitones = targetNote
+                - Double(attack.rootNote.midiNote)
+                + (Double(attack.fineTuneCents) / 100)
+            let sourceIncrement = attack.metadata.sampleRate / safeSampleRate
+                * pow(2, attackSemitones / 12)
+            guard sourceIncrement > 0 else { return nil }
 
-        let durationFrames = Double(attack.activeFrameRange.count) / sourceIncrement
-        let bodyFrequency = midiFrequency(targetNote)
-        let requestedCrossfadeFrames = Double(attack.crossfadeCycles) * max(1, sampleRate) / max(1, bodyFrequency)
-        let crossfadeFrames = min(durationFrames, requestedCrossfadeFrames)
-        let crossfadeStart = max(0, durationFrames - crossfadeFrames)
+            let durationFrames = Double(attack.activeFrameRange.count) / sourceIncrement
+            let bodyFrequency = midiFrequency(targetNote)
+            let requestedCrossfadeFrames = Double(attack.crossfadeCycles) * safeSampleRate / max(1, bodyFrequency)
+            let crossfadeFrames = min(durationFrames, requestedCrossfadeFrames)
+            let crossfadeStart = max(0, durationFrames - crossfadeFrames)
+
+            state.cachedTargetNote = targetNote
+            state.cachedSampleRate = safeSampleRate
+            state.cachedBaseFrequency = bodyFrequency
+            state.cachedAttackSourceIncrement = sourceIncrement
+            state.cachedAttackDurationFrames = durationFrames
+            state.cachedCrossfadeFrames = crossfadeFrames
+            state.cachedCrossfadeStartFrame = crossfadeStart
+        }
+
+        let sourceIncrement = state.cachedAttackSourceIncrement
+        let durationFrames = state.cachedAttackDurationFrames
+        let crossfadeFrames = state.cachedCrossfadeFrames
+        let crossfadeStart = state.cachedCrossfadeStartFrame
         let progress: Double
         if crossfadeFrames > 0, elapsedFrames >= crossfadeStart {
             progress = clamped((elapsedFrames - crossfadeStart) / crossfadeFrames, min: 0, max: 1)
@@ -254,7 +331,7 @@ enum WavetableSynthRuntime {
         )
     }
 
-    private static func interpolatedAttackValue(_ attack: WavetableAttack, position: Double) -> Float {
+    private static func interpolatedAttackValue(_ attack: borrowing WavetableAttack, position: Double) -> Float {
         let lowerIndex = Int(position)
         guard attack.frames.indices.contains(lowerIndex), lowerIndex < attack.effectiveEndFrame else { return 0 }
         let upperIndex = min(attack.effectiveEndFrame - 1, lowerIndex + 1)
@@ -268,7 +345,7 @@ enum WavetableSynthRuntime {
         Float(Int((min(1, max(-1, value)) * 127).rounded())) / 127
     }
 
-    private static func chipFrameValue(wavetable: WavetableInstrument, frameIndex: Int, phase: Double) -> Float {
+    private static func chipFrameValue(wavetable: borrowing WavetableInstrument, frameIndex: Int, phase: Double) -> Float {
         let frameSize = max(1, wavetable.frameSize)
         let frameCount = max(1, min(wavetable.frameCount, wavetable.frames.count / frameSize))
         let start = min(frameCount - 1, max(0, frameIndex)) * frameSize
@@ -279,7 +356,7 @@ enum WavetableSynthRuntime {
     }
 
     private static func releaseScale(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
         state: WavetableSynthRenderState,
         sampleRate: Double
     ) -> Double {
@@ -298,7 +375,7 @@ enum WavetableSynthRuntime {
     }
 
     private static func advance(
-        wavetable: WavetableInstrument,
+        wavetable: borrowing WavetableInstrument,
         state: inout WavetableSynthRenderState,
         sampleRate: Double
     ) {

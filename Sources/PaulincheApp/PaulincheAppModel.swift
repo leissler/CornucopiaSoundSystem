@@ -706,6 +706,7 @@ final class PaulincheAppModel {
     private var instrumentShortcutAuditionTask: Task<Void, Never>?
     private var instrumentLibraryInstrumentCache: [String: Instrument] = [:]
     @ObservationIgnored private var patternWaveformLaneCache = PatternWaveformLaneCache()
+    @ObservationIgnored private var patternGhostFlagCache = PatternGhostFlagCache()
     @ObservationIgnored private var patternWaveformLaneRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var deferredProjectionTask: Task<Void, Never>?
     /// A rotary edit is one gesture, not one undo step per hardware report.
@@ -914,13 +915,13 @@ final class PaulincheAppModel {
         let instrumentPreviewEngine = instrumentPreviewEngine
         let instrumentLibraryPreviewEngine = instrumentLibraryPreviewEngine
         Task.detached(priority: .utility) {
-            playbackEngine.prewarm()
-            patternGatePreviewEngine.prewarm()
-            metronomeEngine.prewarm()
-            performancePadAuditionEngine.prewarm()
-            auditionEngine.prewarm()
-            instrumentPreviewEngine.prewarm()
-            instrumentLibraryPreviewEngine.prewarm()
+            playbackEngine.prewarm(startHost: false)
+            patternGatePreviewEngine.prewarm(startHost: false)
+            metronomeEngine.prewarm(startHost: false)
+            performancePadAuditionEngine.prewarm(startHost: false)
+            auditionEngine.prewarm(startHost: false)
+            instrumentPreviewEngine.prewarm(startHost: false)
+            instrumentLibraryPreviewEngine.prewarm(startHost: true)
         }
     }
 
@@ -4004,6 +4005,14 @@ final class PaulincheAppModel {
             schedulePatternWaveformLaneRefresh()
         }
         return snapshot
+    }
+
+    func patternGhostFlags() -> [PatternGhostFlag] {
+        guard showPatternGhostFlags, let patternIndex = currentPatternIndex else { return [] }
+        return patternGhostFlagCache.flags(
+            pattern: song.patterns[patternIndex],
+            song: song
+        )
     }
 
     /// Every call resets the timer, so a spinning region/loop encoder keeps
@@ -8835,12 +8844,7 @@ final class PaulincheAppModel {
 
     private func prewarmPlaybackUI() {
         _ = patternWaveformLanes()
-        if showPatternGhostFlags, let patternIndex = currentPatternIndex {
-            _ = PatternGhostFlagAnalyzer.analyze(
-                pattern: song.patterns[patternIndex],
-                song: song
-            )
-        }
+        _ = patternGhostFlags()
         refreshProjection()
     }
 
@@ -9276,13 +9280,23 @@ final class PaulincheAppModel {
             performancePadAuditionEngine.consumeWaveformSnapshot(frameCount: frameCount),
             instrumentPreviewEngine.consumeWaveformSnapshot(frameCount: frameCount),
             instrumentLibraryPreviewEngine.consumeWaveformSnapshot(frameCount: frameCount),
-        ]
+        ].filter { !$0.isEmpty }
+        guard !sources.isEmpty else { return [] }
+        if sources.count == 1 {
+            return sources[0]
+        }
         guard let longestCount = sources.map(\.count).max(), longestCount > 0 else { return [] }
         var summed = [Float](repeating: 0, count: longestCount)
-        for source in sources where !source.isEmpty {
-            let offset = longestCount - source.count
-            for index in source.indices {
-                summed[offset + index] += source[index]
+        summed.withUnsafeMutableBufferPointer { dstBuffer in
+            guard let dst = dstBuffer.baseAddress else { return }
+            for source in sources {
+                let offset = longestCount - source.count
+                source.withUnsafeBufferPointer { srcBuffer in
+                    guard let src = srcBuffer.baseAddress else { return }
+                    for index in 0..<source.count {
+                        dst[offset + index] += src[index]
+                    }
+                }
             }
         }
         return summed

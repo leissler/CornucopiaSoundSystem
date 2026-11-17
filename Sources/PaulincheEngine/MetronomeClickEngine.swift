@@ -27,8 +27,8 @@ public final class MetronomeClickEngine: @unchecked Sendable {
         self.host = host ?? AudioEngineHost()
     }
 
-    public func prewarm() {
-        try? prepareIfNeeded()
+    public func prewarm(startHost: Bool = true) {
+        try? prepareIfNeeded(startHost: startHost)
     }
 
     /// `phaseSeconds` is the musical time already elapsed on the caller's beat
@@ -52,7 +52,7 @@ public final class MetronomeClickEngine: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func prepareIfNeeded() throws {
+    private func prepareIfNeeded(startHost: Bool = true) throws {
         // Serialized against itself: the launch prewarm runs on a detached
         // task while an early Play calls start() from main — the former
         // check-then-attach dance could attach two source nodes, whose
@@ -63,7 +63,21 @@ public final class MetronomeClickEngine: @unchecked Sendable {
             let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
             let node = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
                 let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-                self.lock.lock()
+                guard self.lock.try() else {
+                    for buffer in buffers {
+                        guard let data = buffer.mData else { continue }
+                        memset(data, 0, Int(buffer.mDataByteSize))
+                    }
+                    return noErr
+                }
+                guard self.clickRenderer != nil else {
+                    self.lock.unlock()
+                    for buffer in buffers {
+                        guard let data = buffer.mData else { continue }
+                        memset(data, 0, Int(buffer.mDataByteSize))
+                    }
+                    return noErr
+                }
                 for frame in 0..<Int(frameCount) {
                     let sample = self.clickRenderer?.nextSample() ?? 0
                     // Fan the mono click out to every channel, handling both non-interleaved
@@ -85,7 +99,9 @@ public final class MetronomeClickEngine: @unchecked Sendable {
             lock.unlock()
             host.attach(node, format: format)
         }
-        try host.ensureRunning()
+        if startHost {
+            try host.ensureRunning()
+        }
     }
 
 }

@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 public enum WavetableFrameShape: String, CaseIterable, Sendable {
@@ -76,7 +77,7 @@ public enum WavetableEditor {
         // saw/triangle instrument sounding exactly as before; only the
         // previously-unused "multi-frame, no timbre, saw/triangle" case
         // (frames were silently identical copies) changes.
-        guard ChipWaveform.pwmCapable.contains(waveform), safeFrameCount > 1 else {
+        guard waveform.isPWMCapable, safeFrameCount > 1 else {
             let bank = (0..<safeFrameCount).flatMap { _ in
                 generatedSingleFrame(waveform: waveform, frameSize: safeFrameSize, duty: duty)
             }
@@ -381,6 +382,49 @@ public enum WavetableEditor {
         }
     }
 
+    private struct DFTBasis: Sendable {
+        let count: Int
+        let maxHarmonic: Int
+        let cosines: [Double]
+        let sines: [Double]
+
+        init(count: Int) {
+            self.count = count
+            let maxHarmonic = count / 2
+            self.maxHarmonic = maxHarmonic
+            var cosines = [Double](repeating: 0, count: (maxHarmonic + 1) * count)
+            var sines = [Double](repeating: 0, count: (maxHarmonic + 1) * count)
+            if maxHarmonic >= 1 {
+                for harmonic in 1...maxHarmonic {
+                    let rowOffset = harmonic * count
+                    for index in 0..<count {
+                        let angle = 2 * Double.pi * Double(harmonic) * Double(index) / Double(count)
+                        cosines[rowOffset + index] = cos(angle)
+                        sines[rowOffset + index] = sin(angle)
+                    }
+                }
+            }
+            self.cosines = cosines
+            self.sines = sines
+        }
+    }
+
+    private static let dftBasisLock = NSLock()
+    private nonisolated(unsafe) static var dftBasisCache: [Int: DFTBasis] = [:]
+
+    private static func dftBasis(for count: Int) -> DFTBasis {
+        dftBasisLock.lock()
+        defer { dftBasisLock.unlock() }
+        if let cached = dftBasisCache[count] {
+            return cached
+        }
+        let basis = DFTBasis(count: count)
+        if count <= 1_024 {
+            dftBasisCache[count] = basis
+        }
+        return basis
+    }
+
     /// Weights the cycle's harmonics with a resonant magnitude response via a
     /// naive DFT (N ≤ 256, exact and fast enough for editor use). Raising the
     /// original two-pole section to half the selected pole count produces the
@@ -392,6 +436,8 @@ public enum WavetableEditor {
         let maxHarmonic = count / 2
         guard maxHarmonic >= 1 else { return cycle }
 
+        let basis = dftBasis(for: count)
+        let cycleDoubles = cycle.map(Double.init)
         let clampedCutoff = min(1, max(0.01, cutoff))
         let cutoffHarmonic = pow(Double(maxHarmonic), clampedCutoff)
         let q = filter.effectiveQ
@@ -401,24 +447,33 @@ public enum WavetableEditor {
 
         var cosines = [Double](repeating: 0, count: maxHarmonic + 1)
         var sines = [Double](repeating: 0, count: maxHarmonic + 1)
-        for harmonic in 1...maxHarmonic {
-            var sumCos = 0.0
-            var sumSin = 0.0
-            for index in 0..<count {
-                let angle = 2 * Double.pi * Double(harmonic) * Double(index) / Double(count)
-                sumCos += Double(cycle[index]) * cos(angle)
-                sumSin += Double(cycle[index]) * sin(angle)
+        let length = vDSP_Length(count)
+        let normalization = 2.0 / Double(count)
+        cycleDoubles.withUnsafeBufferPointer { cyclePtr in
+            basis.cosines.withUnsafeBufferPointer { cosPtr in
+                basis.sines.withUnsafeBufferPointer { sinPtr in
+                    guard let cycleBase = cyclePtr.baseAddress,
+                          let cosBase = cosPtr.baseAddress,
+                          let sinBase = sinPtr.baseAddress else { return }
+                    for harmonic in 1...maxHarmonic {
+                        let rowOffset = harmonic * count
+                        var sumCos = 0.0
+                        var sumSin = 0.0
+                        vDSP_dotprD(cycleBase, 1, cosBase + rowOffset, 1, &sumCos, length)
+                        vDSP_dotprD(cycleBase, 1, sinBase + rowOffset, 1, &sumSin, length)
+                        let weight = magnitudeResponse(
+                            harmonic: Double(harmonic),
+                            cutoff: cutoffHarmonic,
+                            q: q,
+                            type: filter.type,
+                            poleCount: filter.poleCount,
+                            notchCount: notchCount
+                        )
+                        cosines[harmonic] = normalization * sumCos * weight
+                        sines[harmonic] = normalization * sumSin * weight
+                    }
+                }
             }
-            let weight = magnitudeResponse(
-                harmonic: Double(harmonic),
-                cutoff: cutoffHarmonic,
-                q: q,
-                type: filter.type,
-                poleCount: filter.poleCount,
-                notchCount: notchCount
-            )
-            cosines[harmonic] = (2.0 / Double(count)) * sumCos * weight
-            sines[harmonic] = (2.0 / Double(count)) * sumSin * weight
         }
 
         // A notch has nothing to self-oscillate at — injecting a sine at the
@@ -427,18 +482,30 @@ public enum WavetableEditor {
         let oscillationHarmonic = min(maxHarmonic, max(1, Int(cutoffHarmonic.rounded())))
         let oscillationGain = selfOscillation * (1 + (0.5 * Double(filter.poleCount - 1)))
 
-        return (0..<count).map { index in
-            var sample = 0.0
-            for harmonic in 1...maxHarmonic {
-                let angle = 2 * Double.pi * Double(harmonic) * Double(index) / Double(count)
-                sample += (cosines[harmonic] * cos(angle)) + (sines[harmonic] * sin(angle))
+        var outputDoubles = [Double](repeating: 0, count: count)
+        outputDoubles.withUnsafeMutableBufferPointer { outPtr in
+            basis.cosines.withUnsafeBufferPointer { cosPtr in
+                basis.sines.withUnsafeBufferPointer { sinPtr in
+                    guard let outBase = outPtr.baseAddress,
+                          let cosBase = cosPtr.baseAddress,
+                          let sinBase = sinPtr.baseAddress else { return }
+                    for harmonic in 1...maxHarmonic {
+                        let rowOffset = harmonic * count
+                        var cosWeight = cosines[harmonic]
+                        var sinWeight = sines[harmonic]
+                        vDSP_vsmaD(cosBase + rowOffset, 1, &cosWeight, outBase, 1, outBase, 1, length)
+                        vDSP_vsmaD(sinBase + rowOffset, 1, &sinWeight, outBase, 1, outBase, 1, length)
+                    }
+                    if oscillationGain > 0 {
+                        var oscGain = oscillationGain
+                        vDSP_vsmaD(sinBase + oscillationHarmonic * count, 1, &oscGain, outBase, 1, outBase, 1, length)
+                    }
+                }
             }
-            if oscillationGain > 0 {
-                let angle = 2 * Double.pi * Double(oscillationHarmonic) * Double(index) / Double(count)
-                sample += sin(angle) * oscillationGain
-            }
-            return Float(sample)
         }
+        var output = [Float](repeating: 0, count: count)
+        vDSP_vdpsp(outputDoubles, 1, &output, 1, length)
+        return output
     }
 
     private static func magnitudeResponse(

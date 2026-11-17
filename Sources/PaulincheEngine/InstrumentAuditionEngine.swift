@@ -327,16 +327,16 @@ public final class InstrumentAuditionEngine: @unchecked Sendable {
     /// the hot path so the first noteOn does not pay the cold-start cost. The
     /// source node then renders silence for an empty voice set, mirroring
     /// `RealtimePlaybackEngine`'s prewarm strategy. Idempotent.
-    public func prewarm() {
+    public func prewarm(startHost: Bool = true) {
         guard !manualRenderingForTesting else { return }
         engineSetupLock.lock()
-        try? prepareIfNeededLocked()
+        try? prepareIfNeededLocked(startHost: startHost)
         engineSetupLock.unlock()
     }
 
-    private func prepareIfNeededLocked() throws {
+    private func prepareIfNeededLocked(startHost: Bool = true) throws {
         guard sourceNode == nil else {
-            if !host.isRunning {
+            if startHost, !host.isRunning {
                 try startEngineLocked()
             }
             return
@@ -350,7 +350,11 @@ public final class InstrumentAuditionEngine: @unchecked Sendable {
 
         sourceNode = node
         host.attach(node, format: format)
-        try startEngineLocked()
+        if startHost {
+            try startEngineLocked()
+        } else {
+            acceptsRenderCallbacks.store(true, ordering: .releasing)
+        }
     }
 
     private func startEngineLocked() throws {
@@ -376,6 +380,13 @@ public final class InstrumentAuditionEngine: @unchecked Sendable {
             return
         }
 
+        consumePendingCommands()
+        guard !renderActiveNoteIDs.isEmpty else {
+            waveformCapture.resetIfActiveFromAudioThread()
+            renderSilence(frameCount: frameCount, audioBufferList: audioBufferList)
+            return
+        }
+
         let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
         let capturesWaveform = waveformCapture.beginCapture()
         defer {
@@ -384,7 +395,9 @@ public final class InstrumentAuditionEngine: @unchecked Sendable {
             }
         }
         for frame in 0..<Int(frameCount) {
-            consumePendingCommands()
+            if frame > 0 {
+                consumePendingCommands()
+            }
             let output = renderOne()
             if capturesWaveform {
                 waveformCapture.write(left: output, right: output)
@@ -410,11 +423,7 @@ public final class InstrumentAuditionEngine: @unchecked Sendable {
     ) {
         for buffer in UnsafeMutableAudioBufferListPointer(audioBufferList) {
             guard let data = buffer.mData else { continue }
-            let channels = max(1, Int(buffer.mNumberChannels))
-            let output = data.assumingMemoryBound(to: Float.self)
-            for index in 0..<(Int(frameCount) * channels) {
-                output[index] = 0
-            }
+            memset(data, 0, Int(buffer.mDataByteSize))
         }
     }
 
@@ -1011,59 +1020,144 @@ private struct AuditionVoice {
     static let minimumAudibleSampleFrames = 64.0
 
     var note: Note
-    var instrument: Instrument
+    var instrument: Instrument {
+        didSet {
+            switch instrument {
+                case let .sample(sample):
+                    preparedSample = PreparedSampleVoice(sample)
+                    preparedWavetable = nil
+                case let .wavetable(wavetable):
+                    preparedSample = nil
+                    preparedWavetable = PreparedWavetableVoice(wavetable)
+            }
+            wavetableState.cachedBodyTick = Int.min
+            wavetableState.cachedTargetNote = .nan
+            cachedSampleArpeggioSemitones = .nan
+        }
+    }
+    private var preparedSample: PreparedSampleVoice?
+    private var preparedWavetable: PreparedWavetableVoice?
     var volume: Double
     var appliesSampleDefaultVolume: Bool
     var mode: InstrumentAuditionEngine.PlaybackMode
     var maximumElapsedFrames: Double?
-    var phase: Double = 0
-    var elapsedFrames: Double = 0
-    var pitchVarianceCents: Double = 0
-    var wavetableBankStartOffsetFrames: Double = 0
-    var wavetableFrameScanPhaseOffsetCycles: Double = 0
-    var releaseElapsedFrames: Double?
-    var releaseStartEnvelopeLevel: Double = 1
-    var isFinished = false
+    var phase: Double {
+        didSet { wavetableState.phase = phase }
+    }
+    var elapsedFrames: Double {
+        didSet { wavetableState.elapsedFrames = elapsedFrames }
+    }
+    var pitchVarianceCents: Double
+    var wavetableBankStartOffsetFrames: Double {
+        didSet { wavetableState.bankStartOffsetFrames = wavetableBankStartOffsetFrames }
+    }
+    var wavetableFrameScanPhaseOffsetCycles: Double {
+        didSet { wavetableState.frameScanPhaseOffsetCycles = wavetableFrameScanPhaseOffsetCycles }
+    }
+    var releaseElapsedFrames: Double? {
+        get { wavetableState.releaseElapsedFrames }
+        set { wavetableState.releaseElapsedFrames = newValue }
+    }
+    var releaseStartEnvelopeLevel: Double {
+        get { wavetableState.releaseStartEnvelopeLevel }
+        set { wavetableState.releaseStartEnvelopeLevel = newValue }
+    }
+    var isFinished: Bool {
+        get { wavetableState.isFinished }
+        set { wavetableState.isFinished = newValue }
+    }
     var finishSampleAfterMinimumAttack = false
-    var activeChipFrameIndex: Int?
+    var activeChipFrameIndex: Int? {
+        get { wavetableState.activeChipFrameIndex }
+        set { wavetableState.activeChipFrameIndex = newValue }
+    }
     var telemetryGeneration: UInt64
+    private var wavetableState: WavetableSynthRenderState
+    private var cachedSampleArpeggioSemitones: Double = .nan
+    private var cachedSampleRate: Double = .nan
+    private var cachedSamplePhaseIncrement: Double = 0
+
+    init(
+        note: Note,
+        instrument: Instrument,
+        volume: Double,
+        appliesSampleDefaultVolume: Bool,
+        mode: InstrumentAuditionEngine.PlaybackMode,
+        maximumElapsedFrames: Double?,
+        phase: Double = 0,
+        elapsedFrames: Double = 0,
+        pitchVarianceCents: Double = 0,
+        wavetableBankStartOffsetFrames: Double = 0,
+        wavetableFrameScanPhaseOffsetCycles: Double = 0,
+        telemetryGeneration: UInt64
+    ) {
+        self.note = note
+        self.instrument = instrument
+        switch instrument {
+            case let .sample(sample):
+                self.preparedSample = PreparedSampleVoice(sample)
+                self.preparedWavetable = nil
+            case let .wavetable(wavetable):
+                self.preparedSample = nil
+                self.preparedWavetable = PreparedWavetableVoice(wavetable)
+        }
+        self.volume = volume
+        self.appliesSampleDefaultVolume = appliesSampleDefaultVolume
+        self.mode = mode
+        self.maximumElapsedFrames = maximumElapsedFrames
+        self.phase = phase
+        self.elapsedFrames = elapsedFrames
+        self.pitchVarianceCents = pitchVarianceCents
+        self.wavetableBankStartOffsetFrames = wavetableBankStartOffsetFrames
+        self.wavetableFrameScanPhaseOffsetCycles = wavetableFrameScanPhaseOffsetCycles
+        self.telemetryGeneration = telemetryGeneration
+        self.wavetableState = WavetableSynthRenderState(
+            phase: phase,
+            elapsedFrames: elapsedFrames,
+            bankStartOffsetFrames: wavetableBankStartOffsetFrames,
+            frameScanPhaseOffsetCycles: wavetableFrameScanPhaseOffsetCycles
+        )
+    }
 
     mutating func beginRelease(sampleRate: Double) -> Bool {
-        guard case let .wavetable(wavetable) = instrument else { return false }
-        var state = wavetableRenderState
-        WavetableSynthRuntime.beginRelease(wavetable: wavetable, state: &state, sampleRate: sampleRate)
-        apply(state)
+        guard let preparedWavetable else { return false }
+        WavetableSynthRuntime.beginRelease(wavetable: preparedWavetable.wavetable, state: &wavetableState, sampleRate: sampleRate)
+        phase = wavetableState.phase
+        elapsedFrames = wavetableState.elapsedFrames
         return true
     }
 
     mutating func render(sampleRate: Double, arpeggioSemitones: Double = 0) -> Float {
-        switch instrument {
-            case let .sample(sample):
-                render(sample: sample, sampleRate: sampleRate, arpeggioSemitones: arpeggioSemitones)
-            case let .wavetable(wavetable):
-                render(wavetable: wavetable, sampleRate: sampleRate, arpeggioSemitones: arpeggioSemitones)
+        if let preparedWavetable {
+            return render(preparedWavetable: preparedWavetable, sampleRate: sampleRate, arpeggioSemitones: arpeggioSemitones)
         }
+        if let preparedSample {
+            return render(sample: preparedSample.sample, sampleRate: sampleRate, arpeggioSemitones: arpeggioSemitones)
+        }
+        return 0
     }
 
     func playhead(sampleRate: Double) -> AuditionPlayhead {
-        switch instrument {
-            case let .sample(sample):
-                guard sample.frames.count > 1 else { return AuditionPlayhead(segment: .body, progress: 0) }
-                return AuditionPlayhead(segment: .body, progress: phase / Double(sample.frames.count - 1))
-            case let .wavetable(wavetable):
-                return WavetableSynthRuntime.playheadTelemetry(
-                    wavetable: wavetable,
-                    midiNote: note.midiNote,
-                    phase: phase,
-                    elapsedFrames: elapsedFrames,
-                    activeChipFrameIndex: activeChipFrameIndex,
-                    sampleRate: sampleRate,
-                    semitoneOffset: pitchVarianceCents / 100.0
-                )
+        if let preparedSample {
+            let sample = preparedSample.sample
+            guard sample.frames.count > 1 else { return AuditionPlayhead(segment: .body, progress: 0) }
+            return AuditionPlayhead(segment: .body, progress: phase / Double(sample.frames.count - 1))
         }
+        if let preparedWavetable {
+            return WavetableSynthRuntime.playheadTelemetry(
+                wavetable: preparedWavetable.wavetable,
+                midiNote: note.midiNote,
+                phase: phase,
+                elapsedFrames: elapsedFrames,
+                activeChipFrameIndex: activeChipFrameIndex,
+                sampleRate: sampleRate,
+                semitoneOffset: pitchVarianceCents / 100.0
+            )
+        }
+        return AuditionPlayhead(segment: .body, progress: 0)
     }
 
-    private mutating func render(sample: SampleInstrument, sampleRate: Double, arpeggioSemitones: Double) -> Float {
+    private mutating func render(sample: borrowing SampleInstrument, sampleRate: Double, arpeggioSemitones: Double) -> Float {
         guard !sample.frames.isEmpty else {
             isFinished = true
             return 0
@@ -1079,31 +1173,37 @@ private struct AuditionVoice {
 
         let defaultVolumeScale = appliesSampleDefaultVolume ? Double(sample.defaultVolume) / 64.0 : 1
         let output = interpolatedFrame(in: sample) * Float(volume * defaultVolumeScale * sample.outputLevel)
-        let sourceRate = sample.source?.kind == .importedXM ? 8_363.0 : sample.metadata.sampleRate
-        let tunedSemitones = Double(note.midiNote - sample.rootNote.midiNote)
-            + (Double(sample.finetune) / 128.0)
-            + (Double(sample.fineTuneCents) / 100.0)
-            + (pitchVarianceCents / 100.0)
-            + arpeggioSemitones
-        let pitchRatio = pow(2.0, tunedSemitones / 12.0)
-        phase += pitchRatio * sourceRate / sampleRate
+        if arpeggioSemitones != cachedSampleArpeggioSemitones || sampleRate != cachedSampleRate {
+            let sourceRate = sample.source?.kind == .importedXM ? 8_363.0 : sample.metadata.sampleRate
+            let tunedSemitones = Double(note.midiNote - sample.rootNote.midiNote)
+                + (Double(sample.finetune) / 128.0)
+                + (Double(sample.fineTuneCents) / 100.0)
+                + (pitchVarianceCents / 100.0)
+                + arpeggioSemitones
+            let pitchRatio = pow(2.0, tunedSemitones / 12.0)
+            cachedSampleArpeggioSemitones = arpeggioSemitones
+            cachedSampleRate = sampleRate
+            cachedSamplePhaseIncrement = pitchRatio * sourceRate / sampleRate
+        }
+        phase += cachedSamplePhaseIncrement
         elapsedFrames += 1
         if mode == .sustained {
             wrapSamplePhaseIfNeeded(sample)
         }
 
+        let hasLoop = sample.loop != nil
         if finishSampleAfterMinimumAttack, elapsedFrames >= Self.minimumAudibleSampleFrames {
             isFinished = true
         } else if mode == .oneShot, let maximumElapsedFrames, elapsedFrames >= maximumElapsedFrames {
             isFinished = true
-        } else if mode == .oneShot || sample.loop == nil, phase >= Double(sample.frames.count) {
+        } else if (mode == .oneShot || !hasLoop), phase >= Double(sample.frames.count) {
             isFinished = true
         }
 
         return output
     }
 
-    private func interpolatedFrame(in sample: SampleInstrument) -> Float {
+    private func interpolatedFrame(in sample: borrowing SampleInstrument) -> Float {
         let lowerIndex = Int(phase)
         guard sample.frames.indices.contains(lowerIndex) else { return 0 }
         let fraction = Float(phase - Double(lowerIndex))
@@ -1113,7 +1213,7 @@ private struct AuditionVoice {
         return lower + ((upper - lower) * fraction)
     }
 
-    private mutating func wrapSamplePhaseIfNeeded(_ sample: SampleInstrument) {
+    private mutating func wrapSamplePhaseIfNeeded(_ sample: borrowing SampleInstrument) {
         guard let loop = sample.loop else { return }
         let start = Double(min(max(0, loop.startFrame), max(0, sample.frames.count - 1)))
         let end = Double(min(max(loop.endFrame, loop.startFrame), sample.effectiveEndFrame))
@@ -1124,52 +1224,30 @@ private struct AuditionVoice {
         phase = start + (phase - start).truncatingRemainder(dividingBy: loopLength)
     }
 
-    private mutating func render(wavetable: WavetableInstrument, sampleRate: Double, arpeggioSemitones: Double) -> Float {
-        guard !wavetable.frames.isEmpty, wavetable.frameSize > 0 else {
+    private mutating func render(preparedWavetable: PreparedWavetableVoice, sampleRate: Double, arpeggioSemitones: Double) -> Float {
+        guard !preparedWavetable.wavetable.frames.isEmpty, preparedWavetable.wavetable.frameSize > 0 else {
             isFinished = true
             return 0
         }
 
-        var state = wavetableRenderState
         let value = WavetableSynthRuntime.render(
-            wavetable: wavetable,
+            wavetable: preparedWavetable.wavetable,
+            macro: preparedWavetable.projection.chipMacro,
             midiNote: note.midiNote,
-            state: &state,
+            state: &wavetableState,
             sampleRate: sampleRate,
             volume: volume,
             semitoneOffset: (pitchVarianceCents / 100.0) + arpeggioSemitones
         )
         if mode == .oneShot,
            let maximumElapsedFrames,
-           state.elapsedFrames >= maximumElapsedFrames,
-           state.releaseElapsedFrames == nil
+           wavetableState.elapsedFrames >= maximumElapsedFrames,
+           wavetableState.releaseElapsedFrames == nil
         {
-            WavetableSynthRuntime.beginRelease(wavetable: wavetable, state: &state, sampleRate: sampleRate)
+            WavetableSynthRuntime.beginRelease(wavetable: preparedWavetable.wavetable, state: &wavetableState, sampleRate: sampleRate)
         }
-        apply(state)
+        phase = wavetableState.phase
+        elapsedFrames = wavetableState.elapsedFrames
         return value
-    }
-
-    private var wavetableRenderState: WavetableSynthRenderState {
-        WavetableSynthRenderState(
-            phase: phase,
-            elapsedFrames: elapsedFrames,
-            releaseElapsedFrames: releaseElapsedFrames,
-            releaseStartEnvelopeLevel: releaseStartEnvelopeLevel,
-            isFinished: isFinished,
-            activeChipFrameIndex: activeChipFrameIndex,
-            chipLoopAnchorTick: nil,
-            bankStartOffsetFrames: wavetableBankStartOffsetFrames,
-            frameScanPhaseOffsetCycles: wavetableFrameScanPhaseOffsetCycles
-        )
-    }
-
-    private mutating func apply(_ state: WavetableSynthRenderState) {
-        phase = state.phase
-        elapsedFrames = state.elapsedFrames
-        releaseElapsedFrames = state.releaseElapsedFrames
-        releaseStartEnvelopeLevel = state.releaseStartEnvelopeLevel
-        isFinished = state.isFinished
-        activeChipFrameIndex = state.activeChipFrameIndex
     }
 }

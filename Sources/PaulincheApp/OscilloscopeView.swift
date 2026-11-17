@@ -552,9 +552,12 @@ private final class OscilloscopeRenderer: NSObject, MTKViewDelegate {
         // Fast attack so peaks never overshoot the viewport, slow release so
         // the trace gently grows during quiet passages without jumping.
         var peak: Float = 0.001
-        for i in 0..<sampleCount {
-            let mono = abs(samples[i * 2] + samples[i * 2 + 1]) * 0.5
-            if mono > peak { peak = mono }
+        samples.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            for i in 0..<sampleCount {
+                let mono = abs(base[i * 2] + base[i * 2 + 1]) * 0.5
+                if mono > peak { peak = mono }
+            }
         }
         let idealGain = targetAmplitude / peak
         if idealGain < smoothedGain {

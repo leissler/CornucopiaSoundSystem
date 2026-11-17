@@ -165,14 +165,7 @@ struct PatternGridView: View {
     }
 
     private var ghostFlags: [PatternGhostFlag] {
-        guard model.showPatternGhostFlags else { return [] }
-        guard let patternIndex = model.currentPatternIndex else { return [] }
-        return PaulinchePerformanceDiagnostics.measure("PatternGhostFlags.analyze") {
-            PatternGhostFlagAnalyzer.analyze(
-                pattern: model.song.patterns[patternIndex],
-                song: model.song
-            )
-        }
+        model.patternGhostFlags()
     }
 
     private var waveformLanes: PatternWaveformLaneSnapshot {
@@ -561,7 +554,6 @@ private final class PatternGridContainerView: NSView {
 
     @objc private func contentBoundsDidChange(_ notification: Notification) {
         headerView.visibleX = scrollView.contentView.bounds.minX
-        headerView.needsDisplay = true
     }
 }
 
@@ -588,6 +580,7 @@ private final class PatternGridHeaderView: NSView {
     private var contextMenuChannel: Int?
     private var toolTipTags: [NSView.ToolTipTag] = []
     private let toolTipOwner = PatternGridToolTipOwner()
+    private var cachedFieldSymbolImages: [String: NSImage] = [:]
     private let cachedHeaderAttributes: [NSAttributedString.Key: Any] = [
         .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium),
         .foregroundColor: NSColor.secondaryLabelColor,
@@ -913,7 +906,7 @@ private final class PatternGridHeaderView: NSView {
         path.lineWidth = selected ? 1.2 : 1
         path.stroke()
 
-        if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: fallback) {
+        if let configuredImage = cachedFieldHeaderImage(symbolName: symbolName, fallback: fallback, selected: selected) {
             let imageSize = NSSize(width: min(13, roundedRect.width - 6), height: min(13, roundedRect.height - 6))
             let imageRect = NSRect(
                 x: roundedRect.midX - imageSize.width * 0.5,
@@ -921,9 +914,6 @@ private final class PatternGridHeaderView: NSView {
                 width: imageSize.width,
                 height: imageSize.height
             )
-            let symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-                .applying(NSImage.SymbolConfiguration(hierarchicalColor: fieldHeaderSymbolColor(selected: selected)))
-            let configuredImage = image.withSymbolConfiguration(symbolConfiguration) ?? image
             configuredImage.draw(in: imageRect, from: .zero, operation: .sourceOver, fraction: 1)
             return
         }
@@ -1113,6 +1103,21 @@ private final class PatternGridHeaderView: NSView {
         selected ? Design.Selection.nsPrimaryText(isDark: isDark) : .secondaryLabelColor
     }
 
+    private func cachedFieldHeaderImage(symbolName: String, fallback: String, selected: Bool) -> NSImage? {
+        let key = "\(symbolName)|\(selected)|\(isDark)"
+        if let cached = cachedFieldSymbolImages[key] {
+            return cached
+        }
+        guard let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: fallback) else {
+            return nil
+        }
+        let symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(hierarchicalColor: fieldHeaderSymbolColor(selected: selected)))
+        let configured = image.withSymbolConfiguration(symbolConfiguration) ?? image
+        cachedFieldSymbolImages[key] = configured
+        return configured
+    }
+
     private var selectedFieldHeaderAttributes: [NSAttributedString.Key: Any] {
         [
             .font: NSFont.systemFont(ofSize: 9, weight: .bold),
@@ -1278,6 +1283,8 @@ private final class PatternGridDocumentView: NSView {
         .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular),
         .foregroundColor: NSColor.labelColor,
     ]
+    private lazy var cachedCellTextHeight: CGFloat = ("0" as NSString).size(withAttributes: cachedCellAttributes).height
+    private lazy var cachedRowHeaderTextHeight: CGFloat = ("00" as NSString).size(withAttributes: cachedRowHeaderAttributes).height
 
     override var isFlipped: Bool { true }
 
@@ -1320,9 +1327,9 @@ private final class PatternGridDocumentView: NSView {
         let normalizedChannelCount = max(1, channelCount)
 
         self.rows = rows
-        self.ghostFlags = ghostFlags.filter { flag in
-            flag.channel >= 0 && flag.channel < normalizedChannelCount
-        }
+        self.ghostFlags = ghostFlags.allSatisfy({ $0.channel >= 0 && $0.channel < normalizedChannelCount })
+            ? ghostFlags
+            : ghostFlags.filter { $0.channel >= 0 && $0.channel < normalizedChannelCount }
         self.waveformLanes = waveformLanes.channelCount == normalizedChannelCount
             ? waveformLanes
             : .empty
@@ -2195,7 +2202,14 @@ private final class PatternGridDocumentView: NSView {
 
     private func drawText(_ value: String, in rect: NSRect, attributes: [NSAttributedString.Key: Any], insetX: CGFloat) {
         let attributed = value as NSString
-        attributed.draw(in: textRect(for: value, in: rect, attributes: attributes, insetX: insetX), withAttributes: attributes)
+        let height = cachedCellTextHeight
+        let textRect = NSRect(
+            x: rect.minX + insetX,
+            y: rect.minY + max(0, (rect.height - height) * 0.5),
+            width: rect.width - insetX,
+            height: height
+        )
+        attributed.draw(in: textRect, withAttributes: attributes)
     }
 
     private func channelRect(channel: Int, rowY: CGFloat, height: CGFloat) -> NSRect {
@@ -2212,7 +2226,13 @@ private final class PatternGridDocumentView: NSView {
         let isActiveRow = cursor.row == rowIndex
         let value = String(format: "%02X", rowIndex)
         let attributes = rowHeaderAttributes(active: isActiveRow)
-        let textRect = textRect(for: value, in: rect, attributes: attributes, insetX: 0)
+        let height = cachedRowHeaderTextHeight
+        let textRect = NSRect(
+            x: rect.minX,
+            y: rect.minY + max(0, (rect.height - height) * 0.5),
+            width: rect.width,
+            height: height
+        )
         if isActiveRow {
             let rawCueRect = textRect.insetBy(dx: -5, dy: -3)
             let cueX = max(rect.minX, rawCueRect.minX)
@@ -2230,22 +2250,6 @@ private final class PatternGridDocumentView: NSView {
             path.stroke()
         }
         (value as NSString).draw(in: textRect, withAttributes: attributes)
-    }
-
-    private func textRect(
-        for value: String,
-        in rect: NSRect,
-        attributes: [NSAttributedString.Key: Any],
-        insetX: CGFloat
-    ) -> NSRect {
-        let attributed = value as NSString
-        let size = attributed.size(withAttributes: attributes)
-        return NSRect(
-            x: rect.minX + insetX,
-            y: rect.minY + max(0, (rect.height - size.height) * 0.5),
-            width: rect.width - insetX,
-            height: size.height
-        )
     }
 
     private func visibleChannelRange(in dirtyRect: NSRect) -> Range<Int> {

@@ -47,11 +47,17 @@ let appSwiftSettings: [SwiftSetting] = [.define("HAS_COMPLETECONTROL")]
 
 let targets: [Target] = [
         .target(
-            name: "PaulincheCore"
+            name: "PaulincheCore",
+            swiftSettings: [
+                .unsafeFlags(["-O"], .when(configuration: .debug)),
+            ]
         ),
         .target(
             name: "PaulincheEngine",
             dependencies: ["PaulincheCore"],
+            swiftSettings: [
+                .unsafeFlags(["-O"], .when(configuration: .debug)),
+            ],
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("AudioToolbox"),

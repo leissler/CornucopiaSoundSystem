@@ -980,6 +980,15 @@ public enum ChipWaveform: String, Codable, CaseIterable, Sendable {
     /// a symmetric triangle; duty near 0 or 1 approaches a sawtooth ramp).
     public static let pwmCapable: Set<ChipWaveform> = [.pulse, .saw, .triangle]
 
+    public var isPWMCapable: Bool {
+        switch self {
+            case .pulse, .saw, .triangle:
+                true
+            case .custom:
+                false
+        }
+    }
+
     /// Documents written before 2026-07-21 may store the removed `noise`
     /// oscillator (one baked random cycle — a pitched buzz masquerading as a
     /// noise source). Its bank is stored with the instrument, so decoding it

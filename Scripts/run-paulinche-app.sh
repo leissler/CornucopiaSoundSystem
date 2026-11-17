@@ -40,7 +40,21 @@ if [[ "${KK_DAEMON_SOCKET:-}" == "/tmp/kontrol-simulator-daemon.sock" \
     unset KK_DAEMON_SOCKET
 fi
 
-swift build --product PaulincheApp
+build_config="${PAULINCHE_BUILD_CONFIG:-debug}"
+case "$build_config" in
+    debug)
+        product_resources="$repo_root/.build/out/Products/Debug"
+        ;;
+    release)
+        product_resources="$repo_root/.build/out/Products/Release"
+        ;;
+    *)
+        echo "Unsupported PAULINCHE_BUILD_CONFIG=$build_config (expected debug or release)" >&2
+        exit 2
+        ;;
+esac
+
+swift build -c "$build_config" --product PaulincheApp
 
 app_bundle="$repo_root/.build/Paulinche.app"
 old_app_bundle="$repo_root/.build/PaulincheApp.app"
@@ -49,10 +63,12 @@ macos="$contents/MacOS"
 resources="$contents/Resources"
 plist="$contents/Info.plist"
 executable_name="Paulinche"
-product_resources="$repo_root/.build/out/Products/Debug"
+if [[ ! -d "$product_resources" ]]; then
+    product_resources="$repo_root/.build/$build_config"
+fi
 
 mkdir -p "$macos" "$resources"
-cp "$repo_root/.build/debug/PaulincheApp" "$macos/$executable_name"
+cp "$repo_root/.build/$build_config/PaulincheApp" "$macos/$executable_name"
 cp "$repo_root/Sources/PaulincheApp/Resources/AppIcon.icns" "$resources/AppIcon.icns"
 find "$product_resources" -maxdepth 1 -type d -name '*.bundle' -print0 | while IFS= read -r -d '' bundle; do
     destination="$resources/$(basename "$bundle")"

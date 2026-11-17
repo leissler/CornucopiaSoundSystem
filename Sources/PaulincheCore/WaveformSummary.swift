@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 /// A compact, precomputed rendering summary for a sample's waveform: a
@@ -40,20 +41,16 @@ public struct WaveformSummary: Codable, Equatable, Sendable {
         var peak: Float = 0
 
         frames.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            vDSP_maxmgv(base, 1, &peak, vDSP_Length(count))
             for column in 0..<columns {
                 let start = column * count / columns
                 let end = max(start + 1, (column + 1) * count / columns)
-                var low = buffer[start]
-                var high = buffer[start]
-                var index = start
-                while index < end {
-                    let value = buffer[index]
-                    if value < low { low = value }
-                    if value > high { high = value }
-                    let magnitude = abs(value)
-                    if magnitude > peak { peak = magnitude }
-                    index += 1
-                }
+                let sliceLength = vDSP_Length(end - start)
+                var low: Float = 0
+                var high: Float = 0
+                vDSP_minv(base + start, 1, &low, sliceLength)
+                vDSP_maxv(base + start, 1, &high, sliceLength)
                 minima[column] = low
                 maxima[column] = high
             }

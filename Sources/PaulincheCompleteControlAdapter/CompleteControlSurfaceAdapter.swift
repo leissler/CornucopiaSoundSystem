@@ -206,7 +206,14 @@ public final class CompleteControlSurfaceAdapter: PaulincheControlSurfacePort, @
     public func render(_ scene: SurfaceScene) {
         stateLock.lock()
         storedAvailableSceneButtons = scene.navigation.available
+        let isOffline: Bool = switch storedConnectionState {
+            case .hardwareOffline, .retrying:
+                true
+            case .stopped, .connecting, .connected:
+                false
+        }
         stateLock.unlock()
+        guard !isOffline else { return }
         var rendered = CompleteControlSurfaceSceneMapper.render(
             scene,
             renderer: renderer,
@@ -260,7 +267,14 @@ public final class CompleteControlSurfaceAdapter: PaulincheControlSurfacePort, @
         }
         let touchPosition = storedStripTouchPosition
         let lightGuideFrame = storedLightGuideFrame
+        let isOffline: Bool = switch storedConnectionState {
+            case .hardwareOffline, .retrying:
+                true
+            case .stopped, .connecting, .connected:
+                false
+        }
         stateLock.unlock()
+        guard !isOffline else { return }
         presentRealtimeLampOverlay(
             meterFrame: frame,
             lightGuideFrame: lightGuideFrame,
@@ -275,7 +289,14 @@ public final class CompleteControlSurfaceAdapter: PaulincheControlSurfacePort, @
         let activityGeneration = instrumentActivityGeneration
         let meterFrame = storedMeterFrame
         let touchPosition = storedStripTouchPosition
+        let isOffline: Bool = switch storedConnectionState {
+            case .hardwareOffline, .retrying:
+                true
+            case .stopped, .connecting, .connected:
+                false
+        }
         stateLock.unlock()
+        guard !isOffline else { return }
         let keys = frame.map { Self.lightGuideKeys(from: $0, deviceModel: deviceModel) }
         let pads = frame.map(Self.performancePadLights(from:))
         Task { [surface] in
