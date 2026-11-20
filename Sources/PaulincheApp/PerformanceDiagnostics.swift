@@ -236,6 +236,7 @@ private final class PerformanceCounterStore: @unchecked Sendable {
 struct PaulincheLaunchAutomation {
     var openURL: URL?
     var shouldPlay: Bool
+    var enablesMetronome: Bool
     var navigationSteps: Int
     var navigationDelayNanoseconds: UInt64
 
@@ -249,6 +250,7 @@ struct PaulincheLaunchAutomation {
         return PaulincheLaunchAutomation(
             openURL: openPath.map(URL.init(fileURLWithPath:)),
             shouldPlay: arguments.contains("--play") || environment["PAULINCHE_AUTOPLAY"] == "1",
+            enablesMetronome: arguments.contains("--metronome") || environment["PAULINCHE_METRONOME"] == "1",
             navigationSteps: Int(value(after: "--auto-nav", in: arguments) ?? environment["PAULINCHE_AUTO_NAV_STEPS"] ?? "0") ?? 0,
             navigationDelayNanoseconds: UInt64(max(1, delayMilliseconds)) * 1_000_000
         )

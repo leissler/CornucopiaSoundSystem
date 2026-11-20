@@ -67,7 +67,7 @@ final class RealtimePlaybackEngineTests: XCTestCase {
     }
 
     func testCountInRendererEndsOnExactSongHandoffSample() {
-        let countIn = RealtimeCountInRenderer(sampleRate: 1_000, tempo: 60, beats: 4)
+        let countIn = RealtimeCountInRenderer(sampleRate: 1_000, beatSeconds: 1, beats: 4)
 
         for _ in 0..<4_000 {
             XCTAssertNotNil(countIn.nextSample())

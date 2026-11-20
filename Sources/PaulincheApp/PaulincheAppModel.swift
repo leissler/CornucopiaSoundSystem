@@ -681,7 +681,6 @@ final class PaulincheAppModel {
     let audioOutput: AudioOutputController
     private let playbackEngine: RealtimePlaybackEngine
     private let patternGatePreviewEngine: RealtimePlaybackEngine
-    private let metronomeEngine: MetronomeClickEngine
     /// Kept separate from keybed audition so MASCHINE PAD MODE and KONTROL
     /// KEY MODE remain genuinely independent, including while both are held.
     private let performancePadAuditionEngine: InstrumentAuditionEngine
@@ -777,7 +776,6 @@ final class PaulincheAppModel {
         self.audioOutput = AudioOutputController()
         self.playbackEngine = RealtimePlaybackEngine(host: audioHost)
         self.patternGatePreviewEngine = RealtimePlaybackEngine(host: audioHost)
-        self.metronomeEngine = MetronomeClickEngine(host: audioHost)
         self.performancePadAuditionEngine = InstrumentAuditionEngine(host: audioHost)
         self.auditionEngine = InstrumentAuditionEngine(host: audioHost)
         self.instrumentPreviewEngine = InstrumentAuditionEngine(host: audioHost)
@@ -911,7 +909,6 @@ final class PaulincheAppModel {
         // compounds the delay on subsequent hits.
         let playbackEngine = playbackEngine
         let patternGatePreviewEngine = patternGatePreviewEngine
-        let metronomeEngine = metronomeEngine
         let performancePadAuditionEngine = performancePadAuditionEngine
         let auditionEngine = auditionEngine
         let instrumentPreviewEngine = instrumentPreviewEngine
@@ -919,7 +916,6 @@ final class PaulincheAppModel {
         Task.detached(priority: .utility) {
             playbackEngine.prewarm(startHost: false)
             patternGatePreviewEngine.prewarm(startHost: false)
-            metronomeEngine.prewarm(startHost: false)
             performancePadAuditionEngine.prewarm(startHost: false)
             auditionEngine.prewarm(startHost: false)
             instrumentPreviewEngine.prewarm(startHost: false)
@@ -8907,11 +8903,7 @@ final class PaulincheAppModel {
             statusMessage = isCountingIn
                 ? "Count-in — one bar"
                 : "Playing realtime"
-            if isCountingIn {
-                metronomeEngine.stop()
-            } else {
-                updateMetronomePlayback()
-            }
+            updateMetronomePlayback()
             refreshProjection()
             startPlaybackPositionUpdates()
         } catch {
@@ -9081,7 +9073,6 @@ final class PaulincheAppModel {
         }
 
         freezeReferenceVideo()
-        metronomeEngine.stop()
         stopAuditionsForTransport()
         resetMeters()
         state.playback.isPlaying = false
@@ -9101,7 +9092,6 @@ final class PaulincheAppModel {
         playbackStartTask = nil
         freezeReferenceVideo()
         playbackEngine.stop()
-        metronomeEngine.stop()
         resetMeters()
         publishControlSurfaceLightGuide(nil)
         isStartingPlayback = false
@@ -9228,7 +9218,6 @@ final class PaulincheAppModel {
         playbackStartTask = nil
         freezeReferenceVideo()
         playbackEngine.stop()
-        metronomeEngine.stop()
         stopAuditionsForTransport()
         resetMeters()
         isStartingPlayback = false
@@ -9246,41 +9235,10 @@ final class PaulincheAppModel {
         refreshProjection()
     }
 
+    /// The playback engine clicks on the song's beat rows itself, so the
+    /// metronome can never drift from the music it counts.
     private func updateMetronomePlayback() {
-        if state.playback.isPlaying, state.playback.isMetronomeEnabled {
-            do {
-                // Arm/disarm transitions are traced so any ghost click while
-                // idle can be attributed (or ruled out) from the log.
-                if !metronomeEngine.isRunning {
-                    logger.debug("metronome armed tempo=\(state.song.tempo)")
-                }
-                try metronomeEngine.start(tempo: state.song.tempo, phaseSeconds: metronomePhaseSeconds())
-            } catch {
-                state.playback.isMetronomeEnabled = false
-                statusMessage = "Metronome failed: \(error)"
-            }
-        } else {
-            if metronomeEngine.isRunning {
-                logger.debug("metronome disarmed")
-            }
-            metronomeEngine.stop()
-        }
-    }
-
-    /// Musical time elapsed since the start of the current pattern, taken from
-    /// the live engine position (not the UI cursor, which can lag or sit
-    /// elsewhere when playback starts). Seeds the metronome so enabling it
-    /// mid-playback clicks on the pattern's beat grid.
-    private func metronomePhaseSeconds() -> Double {
-        let snapshot = playbackEngine.currentSnapshot()
-        guard !snapshot.isFinished else { return 0 }
-        let sampleRate = 44_100.0
-        let rowSeconds = Double(OfflineRenderer.rowFrameCount(
-            tempo: state.song.tempo,
-            speed: state.song.speed,
-            sampleRate: sampleRate
-        )) / sampleRate
-        return (Double(snapshot.position.row) + snapshot.rowProgress) * rowSeconds
+        playbackEngine.setMetronomeEnabled(state.playback.isMetronomeEnabled)
     }
 
     private func stopPatternPreviewIfStillPlaying() {
@@ -9499,7 +9457,6 @@ final class PaulincheAppModel {
         playbackStartTask = nil
         freezeReferenceVideo()
         playbackEngine.stop()
-        metronomeEngine.stop()
         stopAuditionsForTransport()
         resetMeters()
         publishControlSurfaceLightGuide(nil)
@@ -9673,7 +9630,6 @@ final class PaulincheAppModel {
         guard state.playback.isPlaying || isCountingIn else { return }
         freezeReferenceVideo()
         playbackEngine.stop()
-        metronomeEngine.stop()
         resetMeters()
         isCountingIn = false
         state.playback.isPlaying = false

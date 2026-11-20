@@ -804,7 +804,7 @@ struct PaulincheApp: App {
         PaulinchePerformanceDiagnostics.diagnosticLine(
             "automation candidate open=\(automation.openURL?.path ?? "nil") play=\(automation.shouldPlay) nav=\(automation.navigationSteps)"
         )
-        guard automation.openURL != nil || automation.shouldPlay || automation.navigationSteps > 0 else { return }
+        guard automation.openURL != nil || automation.shouldPlay || automation.enablesMetronome || automation.navigationSteps > 0 else { return }
         launchAutomationStarted = true
         Task { @MainActor in
             await runLaunchAutomation(automation)
@@ -829,6 +829,9 @@ struct PaulincheApp: App {
             }
         }
         try? await Task.sleep(for: .milliseconds(500))
+        if automation.enablesMetronome, !model.playback.isMetronomeEnabled {
+            model.toggleMetronome()
+        }
         if automation.shouldPlay {
             PaulinchePerformanceDiagnostics.diagnosticLine("automation play")
             model.play()

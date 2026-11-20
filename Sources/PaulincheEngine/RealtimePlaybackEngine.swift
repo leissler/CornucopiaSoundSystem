@@ -81,6 +81,9 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
     private var activeMasterGain: Double = RealtimePlaybackEngine.defaultMasterGain
     private var pendingChannelMix: (muted: Set<Int>, soloed: Set<Int>)?
     private var pendingLoopMode: LoopMode?
+    /// Protected by `controlLock`; every new renderer starts with it.
+    private var metronomeEnabled = false
+    private var pendingMetronomeEnabled: Bool?
     private var pendingPlaybackRange: (startOrder: Int, endOrderExclusive: Int?)?
     private var snapshot = RealtimePlaybackSnapshot(levels: Array(repeating: 0, count: PaulincheConstants.channelCount))
     /// Callback peaks accumulated until the telemetry consumer takes them.
@@ -155,13 +158,15 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
             soloedChannels: soloedChannels
         )
         let countIn = countInBeats > 0
-            ? RealtimeCountInRenderer(sampleRate: sampleRate, tempo: song.tempo, beats: countInBeats)
+            ? RealtimeCountInRenderer(sampleRate: sampleRate, beatSeconds: MetronomeBeat.seconds(of: song), beats: countInBeats)
             : nil
         publishSnapshot(from: renderer, blocking: true, isCountingIn: countIn?.isActive == true)
 
         try ensureEngineRunning()
 
         controlLock.lock()
+        renderer.isMetronomeEnabled = metronomeEnabled
+        pendingMetronomeEnabled = nil
         activeRenderer = renderer
         activeCountIn = countIn
         controlLock.unlock()
@@ -194,6 +199,14 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
     public func updateSong(_ song: PaulincheSong) {
         controlLock.lock()
         pendingSong = song
+        controlLock.unlock()
+    }
+
+    /// Clicks on the song's own beat rows, sample-locked to playback.
+    public func setMetronomeEnabled(_ enabled: Bool) {
+        controlLock.lock()
+        metronomeEnabled = enabled
+        pendingMetronomeEnabled = enabled
         controlLock.unlock()
     }
 
@@ -329,18 +342,25 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
                 let interleavedChannels = buffers.first.map { max(1, Int($0.mNumberChannels)) } ?? 1
                 renderer.beginMeteringInterval()
                 for frame in 0..<Int(frameCount) {
-                    let left: Float
-                    let right: Float
+                    var left: Float
+                    var right: Float
+                    var rendersSong = false
                     if let click = countIn?.nextSample() {
                         left = click
                         right = click
                     } else {
+                        rendersSong = true
                         let sample = renderer.renderStereoOne()
                         left = Self.softClip(sample.left * gain)
                         right = Self.softClip(sample.right * gain)
                     }
                     if capturesWaveform {
                         self.waveformCapture.write(left: left, right: right)
+                    }
+                    if rendersSong {
+                        let click = renderer.nextMetronomeSample()
+                        left = max(-1, min(1, left + click))
+                        right = max(-1, min(1, right + click))
                     }
                     if buffers.count >= 2 {
                         leftBuffer?[frame] = left
@@ -387,6 +407,7 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
         let masterGain = pendingMasterGain
         let channelMix = pendingChannelMix
         let loopMode = pendingLoopMode
+        let metronome = pendingMetronomeEnabled
         let playbackRange = pendingPlaybackRange
         pendingSong = nil
         pendingStereoSeparation = nil
@@ -394,6 +415,7 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
         pendingMasterGain = nil
         pendingChannelMix = nil
         pendingLoopMode = nil
+        pendingMetronomeEnabled = nil
         pendingPlaybackRange = nil
         controlLock.unlock()
 
@@ -416,6 +438,9 @@ public final class RealtimePlaybackEngine: @unchecked Sendable {
         }
         if let channelMix {
             renderer.setChannelMix(mutedChannels: channelMix.muted, soloedChannels: channelMix.soloed)
+        }
+        if let metronome {
+            renderer.isMetronomeEnabled = metronome
         }
         if let loopMode {
             renderer.setLoopMode(loopMode)

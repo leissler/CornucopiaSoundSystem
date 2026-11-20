@@ -59,6 +59,9 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
     private var songModulationRepetition = 0
     private var lastSongModulationTick = -1
     private let sampleRate: Double
+    /// Clicks on every beat row while set; owned by the audio thread.
+    public var isMetronomeEnabled = false
+    private var metronomeClick: MetronomeClickVoice
     private var startOrderIndex: Int
     private var endOrderIndex: Int
     private var loopMode: LoopMode
@@ -122,6 +125,7 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
         self.song = song
         self.songModulation = SongBankModulationPlan(song: song)
         self.sampleRate = sampleRate
+        self.metronomeClick = MetronomeClickVoice(sampleRate: sampleRate)
         self.startOrderIndex = min(max(0, startOrder), max(0, song.orders.count - 1))
         self.endOrderIndex = min(max((endOrderExclusive ?? song.orders.count), self.startOrderIndex + 1), song.orders.count)
         self.loopMode = loopMode
@@ -401,7 +405,18 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
             rowsTriggered += 1
         }
         nextDelayedTriggerIndex = 0
+        if isMetronomeEnabled, rowIndex % MetronomeBeat.rowsPerBeat == 0 {
+            metronomeClick.trigger(accent: rowIndex % (MetronomeBeat.rowsPerBeat * MetronomeBeat.beatsPerBar) == 0)
+        }
         prepared = true
+    }
+
+    /// The metronome click for the frame `renderStereoOne()` just produced.
+    /// It sits on the song's own row clock, so it follows speed, Fxx, groove
+    /// and pattern delays exactly. Kept out of the music mix on purpose:
+    /// meters and the oscilloscope must not see it.
+    public func nextMetronomeSample() -> Float {
+        metronomeClick.nextSample()
     }
 
     private func currentRow() -> PatternRow? {
