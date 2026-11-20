@@ -21,6 +21,7 @@ public final class AudioUnitInstrumentPreviewEngine {
 
     public init() {
         engine.attach(masterGainNode.audioNode)
+        AudioOutputSelection.shared.register(engine, owner: self)
     }
 
     public func setMasterGain(_ value: Double) {

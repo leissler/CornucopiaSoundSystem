@@ -1,6 +1,7 @@
 import AppKit
 import PaulincheControl
 import PaulincheCore
+import PaulincheIO
 import SwiftUI
 #if HAS_COMPLETECONTROL
 import PaulincheCompleteControlAdapter
@@ -143,9 +144,14 @@ struct PaulincheApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
-                Button(String(localized: "Open Vector Flight Demo Project", table: "DemoProjects", bundle: .module)) {
-                    presentMainWindow()
-                    model.openVectorFlightDemoProject()
+                Menu(String(localized: "Open Demo Project", table: "DemoProjects", bundle: .module)) {
+                    ForEach(BundledDemoProject.allCases, id: \.self) { demo in
+                        Button(demo.rawValue) {
+                            presentMainWindow()
+                            model.openDemoProject(demo)
+                        }
+                        .help(demo.summary)
+                    }
                 }
 
                 Button("Generate Synth Engine Demo Song") {
@@ -386,6 +392,8 @@ struct PaulincheApp: App {
                 Button("Check OCS Target...") {
                     model.runTargetLabCheck()
                 }
+                Divider()
+                AudioOutputMenu(model: model)
             }
 
             CommandMenu("Arrangement") {
@@ -636,6 +644,13 @@ struct PaulincheApp: App {
                     }
                 }
                 .disabled(model.selectedInstrument == nil)
+
+                Button("Create Scan Wavetable from Sample") {
+                    if let index = model.selectedInstrument {
+                        model.createScanWavetable(fromSampleAt: index)
+                    }
+                }
+                .disabled(!model.selectedInstrumentIsSample)
 
                 Button("Delete Selected Instrument") {
                     model.confirmAndDeleteSelectedInstrument()

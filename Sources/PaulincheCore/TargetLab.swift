@@ -655,7 +655,10 @@ public enum TargetLabCompiler {
                     name: wavetable.name,
                     role: role,
                     byteCount: role == .wavetableFrames
-                        ? WavetableHybridCompiler.compile(adapted).frames.count
+                        ? WavetableHybridCompiler.compile(
+                            adapted,
+                            bank: OCSWavetableAdapter.bankFrames(wavetable, layout: layout)
+                        ).frames.count
                         : wavetable.frames.count,
                     sourceSampleRate: nil,
                     wavetableLayout: layout
@@ -887,7 +890,10 @@ public enum TargetLabAnalyzer {
             layout: layout
         )
         let adaptedWavetable = OCSWavetableAdapter.adapted(wavetable, layout: layout)
-        let compiledAsset = WavetableHybridCompiler.compile(adaptedWavetable)
+        let compiledAsset = WavetableHybridCompiler.compile(
+            adaptedWavetable,
+            bank: OCSWavetableAdapter.bankFrames(wavetable, layout: layout)
+        )
 
         if let maxRate, maxRate > profile.safeMaxSampleRate {
             let subject = "\(index + 1) \(wavetable.name)"
@@ -922,6 +928,14 @@ public enum TargetLabAnalyzer {
         // the exported row events carry the precomputed loop re-entry word and
         // the OCS player anchors the macro loop phase to the pattern grid,
         // matching the host renderers.
+        if layout.maximumFrameByteOffset(frameCount: wavetable.frameCount) > OCSWavetableExportLayout.maximumFrameByteOffset {
+            findings.append(TargetFinding(
+                severity: .error,
+                subject: "\(index + 1) \(wavetable.name)",
+                message: "\(wavetable.name)'s frame bank spans more than the player's 64 KB frame-offset range.",
+                suggestion: "Use fewer or shorter frames, or let the windows overlap so OCS export can share one source span."
+            ))
+        }
         if compiledAsset.bodyOffsetBytes > Int(UInt16.max) * 2 {
             findings.append(TargetFinding(
                 severity: .error,

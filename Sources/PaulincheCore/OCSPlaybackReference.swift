@@ -138,7 +138,7 @@ public enum OCSPlaybackReferencePlayer {
 
     private struct MacroState {
         var macro: WavetableTickMacro
-        var frameSize: Int
+        var layout: OCSWavetableExportLayout
         var tick: Int
         var anchorTick: Int?
         var preludeTicksRemaining: Int
@@ -147,7 +147,7 @@ public enum OCSPlaybackReferencePlayer {
     private struct ChannelState {
         var selectedInstrument: Int?
         var soundingInstrument: Int?
-        var cachedMacro: (macro: WavetableTickMacro, frameSize: Int, beatSynced: Bool, preludeWords: Int, patternTimbre: Bool)?
+        var cachedMacro: (macro: WavetableTickMacro, layout: OCSWavetableExportLayout, beatSynced: Bool, preludeWords: Int, patternTimbre: Bool)?
         var activeMacro: MacroState?
         var isActive = false
         var basePeriod: UInt16 = 0
@@ -249,8 +249,9 @@ public enum OCSPlaybackReferencePlayer {
                           song.instruments.indices.contains(selected),
                           let bankFrame = songModulation.frameIndex(instrument: song.instruments[selected], atTick: self.frame - 1),
                           case let .wavetable(wave) = song.instruments[selected] else { continue }
-                    let size = wavetableLayouts[selected]?.targetFrameSize ?? wave.frameSize
-                    channels[index].frameByteOffset = UInt16(clamping: bankFrame * size)
+                    let layout = wavetableLayouts[selected]
+                        ?? OCSWavetableExportLayout(sourceFrameSize: wave.frameSize, targetFrameSize: wave.frameSize)
+                    channels[index].frameByteOffset = UInt16(clamping: layout.frameByteOffset(bankFrame))
                 }
             }
             applyNativeReleases()
@@ -350,6 +351,19 @@ public enum OCSPlaybackReferencePlayer {
                     note: note,
                     instrumentIndex: channels[channelIndex].selectedInstrument
                 )
+                if cell.effect?.isLegato == true {
+                    // The player's tie branch retargets every period word on
+                    // tick 0 and never restarts DMA or the macro.
+                    channels[channelIndex].basePeriod = period
+                    channels[channelIndex].effectivePeriod = period
+                    channels[channelIndex].targetPeriod = period
+                    channels[channelIndex].preciseGlidePeriod = UInt32(period) << 16
+                    channels[channelIndex].effectiveVolume = scaledVolume(
+                        channels[channelIndex].logicalVolume,
+                        gain: channels[channelIndex].instrumentGain
+                    )
+                    continue
+                }
                 if isTonePortamento(cell.effect), channels[channelIndex].isActive {
                     channels[channelIndex].targetPeriod = period
                     continue
@@ -381,7 +395,7 @@ public enum OCSPlaybackReferencePlayer {
                         macro: cachedMacro.patternTimbre ? cachedMacro.macro.anchoringTimbre(atTick:
                             WavetableTimbreClock.patternTick(row: currentRow.localRow, baseSpeed: song.speed, groove: song.groove)
                         ) : cachedMacro.macro,
-                        frameSize: cachedMacro.frameSize,
+                        layout: cachedMacro.layout,
                         tick: 0,
                         anchorTick: cachedMacro.beatSynced && !cachedMacro.patternTimbre
                             ? currentRow.localRow * max(1, song.speed)
@@ -426,8 +440,7 @@ public enum OCSPlaybackReferencePlayer {
                     ).bodyOffsetBytes / 2
                     channels[channel].cachedMacro = (
                         WavetableMacroCompiler.compile(resolved),
-                        wavetableLayouts[instrumentIndex]?.targetFrameSize
-                            ?? resolved.frameSize,
+                        layout,
                         resolved.hasBeatSyncedRates && !resolved.synthProgram.stepSequence.isEnabled,
                         preludeWords,
                         resolved.synthProgram.timbreClock == .pattern
@@ -552,7 +565,7 @@ public enum OCSPlaybackReferencePlayer {
                 let entry = activeMacro.macro.entries[entryIndex]
                 channels[index].macroPosition = UInt16(clamping: entryIndex)
                 channels[index].frameByteOffset = UInt16(
-                    clamping: entry.frameIndex * activeMacro.frameSize
+                    clamping: activeMacro.layout.frameByteOffset(entry.frameIndex)
                 )
                 channels[index].effectivePeriod = UInt16(clamping: max(
                     113,

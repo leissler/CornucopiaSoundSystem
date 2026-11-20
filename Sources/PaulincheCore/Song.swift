@@ -295,6 +295,7 @@ public struct EffectCommand: Codable, Equatable, Sendable {
     public static let preciseTonePortamentoCode = "G"
     public static let rhythmicGateCode = "H"
     public static let nativeNoteOffCode = "I"
+    public static let legatoCode = "L"
     private static let legacyNoteCutCode = "NC"
 
     /// Single-character commands that can be entered and stepped through in
@@ -304,6 +305,7 @@ public struct EffectCommand: Codable, Equatable, Sendable {
         preciseTonePortamentoCode,
         rhythmicGateCode,
         nativeNoteOffCode,
+        legatoCode,
     ]
 
     public static func editableCodeIndex(for character: Character) -> Int? {
@@ -365,6 +367,16 @@ public struct EffectCommand: Codable, Equatable, Sendable {
             code: nativeNoteOffCode,
             argument: UInt8(min(255, max(1, ticks)))
         )
+    }
+
+    /// A tie: the note changes the running voice's pitch on tick 0 without
+    /// retriggering, so phase, macro, sequence and envelopes continue.
+    public static func legato() -> EffectCommand {
+        EffectCommand(code: legatoCode)
+    }
+
+    public var isLegato: Bool {
+        code.uppercased() == Self.legatoCode
     }
 
     public var isNativeNoteOff: Bool {

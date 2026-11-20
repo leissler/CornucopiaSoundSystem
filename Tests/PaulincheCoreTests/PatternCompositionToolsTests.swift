@@ -189,6 +189,24 @@ final class PatternCompositionToolsTests: XCTestCase {
         XCTAssertNil(song.patterns[0].rows[6].cells[2].effect)
     }
 
+    func testConvertSelectionToLegatoTiesNotesWithoutGlideRows() throws {
+        var song = PaulincheSong(speed: 6)
+        song.patterns[0].rows[0].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0)
+        song.patterns[0].rows[4].cells[0] = PatternCell(note: Note(.g, octave: 3), instrument: 0)
+        song.patterns[0].rows[8].cells[0] = PatternCell(note: Note(.c, octave: 4))
+        let selection = PatternEventSelection(anchorRow: 0, headRow: 12, channelScope: .channels(anchor: 0, head: 0))
+
+        let plan = try PatternCompositionTools.planLegatoSelection(arrival: .tie, in: song, at: 0, selection: selection)
+
+        XCTAssertEqual(plan.glideCount, 2)
+        XCTAssertEqual(plan.edits.map(\.row), [4, 8])
+        XCTAssertTrue(PatternCompositionTools.apply(plan, to: &song))
+        XCTAssertNil(song.patterns[0].rows[0].cells[0].effect)
+        XCTAssertEqual(song.patterns[0].rows[4].cells[0].effect, .legato())
+        XCTAssertEqual(song.patterns[0].rows[8].cells[0].effect, .legato())
+        XCTAssertTrue((1..<4).allSatisfy { song.patterns[0].rows[$0].cells[0].isEmpty })
+    }
+
     func testConvertSelectionToLegatoCanGlideBeforeRetriggeringNotes() throws {
         var song = PaulincheSong(speed: 6)
         song.patterns[0].rows[0].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0)

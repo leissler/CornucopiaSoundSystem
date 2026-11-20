@@ -798,8 +798,59 @@ public struct WavetableAttack: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// A bank whose frames are windows into one PCM source, listed in scan order
+/// (offsets may repeat or run backwards). This is the Hippel-style sample
+/// slide: a looped window walking through a sampled tone, with as many
+/// positions as the scan needs rather than a handful of copied cycles.
+public struct WavetableWindowBank: Codable, Equatable, Sendable {
+    public static let maxFrameCount = 256
+
+    public var sourceName: String
+    public private(set) var source: [Float]
+    /// Sample offset of each frame's window. Paula reads words, so offsets
+    /// are even.
+    public private(set) var frameOffsets: [Int]
+
+    public init(sourceName: String, source: [Float], frameOffsets: [Int], windowLength: Int) {
+        let window = max(2, windowLength) & ~1
+        self.sourceName = sourceName
+        self.source = source.map { min(1, max(-1, $0)) }
+        let lastStart = max(0, source.count - window) & ~1
+        self.frameOffsets = source.count < window
+            ? []
+            : frameOffsets.prefix(Self.maxFrameCount).map { min(lastStart, max(0, $0)) & ~1 }
+    }
+
+    /// Evenly spaced windows from `start`, `stride` samples apart, cut off at
+    /// the source end.
+    public static func linearScan(
+        sourceName: String,
+        source: [Float],
+        windowLength: Int,
+        start: Int = 0,
+        stride: Int,
+        count: Int = maxFrameCount
+    ) -> WavetableWindowBank {
+        let window = max(2, windowLength) & ~1
+        let step = max(2, stride) & ~1
+        let available = source.count >= window + start ? (source.count - window - start) / step + 1 : 0
+        let offsets = (0..<max(0, min(count, available, maxFrameCount))).map { start + $0 * step }
+        return WavetableWindowBank(sourceName: sourceName, source: source, frameOffsets: offsets, windowLength: window)
+    }
+
+    public var isEmpty: Bool { frameOffsets.isEmpty }
+
+    public func materializedFrames(windowLength: Int) -> [Float] {
+        frameOffsets.flatMap { source[$0..<min(source.count, $0 + windowLength)] }
+    }
+}
+
 public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
+    /// Bank size the frame editor and generators offer.
     public static let maxFrameCount = 32
+    /// Explicit frame data (window banks, and banks detached from one) may
+    /// hold more frames than the editor generates.
+    public static let maxStoredFrameCount = WavetableWindowBank.maxFrameCount
 
     /// Default bus trim applied to every wavetable's audio output on top of its
     /// per-instrument `outputLevel`. Unity is the neutral reference: an all-
@@ -817,9 +868,19 @@ public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var color: InstrumentColor?
     public var waveform: ChipWaveform
-    public var frameCount: Int
-    public var frameSize: Int
-    public var frames: [Float]
+    public var frameCount: Int {
+        didSet { if frameCount != oldValue { windowBank = nil } }
+    }
+    public var frameSize: Int {
+        didSet { if frameSize != oldValue { windowBank = nil } }
+    }
+    /// The playable bank. For a window bank it is the materialized windows;
+    /// editing it detaches the window bank, and the edited frames win.
+    public var frames: [Float] {
+        didSet { if windowBank != nil, frames != oldValue { windowBank = nil } }
+    }
+    /// The source and offsets behind `frames`, when the bank scans a sample.
+    public private(set) var windowBank: WavetableWindowBank?
     /// Legacy project field kept for source and document compatibility.
     /// `synthProgram.amplitudeEnvelope` is the single active wavetable ADSR.
     /// New code must not evaluate this second envelope independently.
@@ -860,18 +921,25 @@ public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
         variance: InstrumentVariance = InstrumentVariance(),
         attack: WavetableAttack? = nil,
         octaveOffset: Int = 0,
-        fineTuneCents: Int = 0
+        fineTuneCents: Int = 0,
+        windowBank: WavetableWindowBank? = nil
     ) {
         self.id = id
         self.name = name
         self.color = color
         self.waveform = waveform
-        self.frameCount = min(Self.maxFrameCount, max(1, frameCount))
         // Paula's AUDxLEN counts words, so a frame must span whole words.
         self.frameSize = max(16, frameSize) & ~1
+        let requestedCount = max(1, frameCount)
+        let suppliesFrames = frames.count == requestedCount * self.frameSize
+        self.frameCount = min(suppliesFrames ? Self.maxStoredFrameCount : Self.maxFrameCount, requestedCount)
         self.timbre = timbre
         let expectedFrameSamples = self.frameCount * self.frameSize
-        if frames.count == expectedFrameSamples {
+        if let windowBank, !windowBank.isEmpty {
+            self.windowBank = windowBank
+            self.frameCount = windowBank.frameOffsets.count
+            self.frames = windowBank.materializedFrames(windowLength: self.frameSize)
+        } else if frames.count == expectedFrameSamples {
             self.frames = frames.map { min(1, max(-1, $0)) }
         } else {
             self.frames = WavetableEditor.generatedFrames(
@@ -918,6 +986,7 @@ public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
         case attack
         case octaveOffset
         case fineTuneCents
+        case windowBank
     }
 
     public init(from decoder: Decoder) throws {
@@ -942,7 +1011,8 @@ public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
             variance: try container.decodeIfPresent(InstrumentVariance.self, forKey: .variance) ?? InstrumentVariance(),
             attack: try container.decodeIfPresent(WavetableAttack.self, forKey: .attack),
             octaveOffset: try container.decodeIfPresent(Int.self, forKey: .octaveOffset) ?? 0,
-            fineTuneCents: try container.decodeIfPresent(Int.self, forKey: .fineTuneCents) ?? 0
+            fineTuneCents: try container.decodeIfPresent(Int.self, forKey: .fineTuneCents) ?? 0,
+            windowBank: try container.decodeIfPresent(WavetableWindowBank.self, forKey: .windowBank)
         )
     }
 
@@ -954,7 +1024,12 @@ public struct WavetableInstrument: Codable, Equatable, Identifiable, Sendable {
         try container.encode(waveform, forKey: .waveform)
         try container.encode(frameCount, forKey: .frameCount)
         try container.encode(frameSize, forKey: .frameSize)
-        try container.encode(frames, forKey: .frames)
+        // A window bank stores its source once; the frames are derived.
+        if let windowBank {
+            try container.encode(windowBank, forKey: .windowBank)
+        } else {
+            try container.encode(frames, forKey: .frames)
+        }
         try container.encode(envelope, forKey: .envelope)
         try container.encode(vibrato, forKey: .vibrato)
         try container.encode(outputLevel, forKey: .outputLevel)

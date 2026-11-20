@@ -69,6 +69,7 @@ public enum OCSPackageExporter {
         let wavetableBodyOffsetBytes: Int?
         let wavetableFrameSize: Int?
         let wavetablePeriodScale: Double?
+        var wavetableFrameOffsets: [Int]?
         switch song.instruments[asset.sourceInstrumentIndex] {
             case let .sample(sample):
                 frames = sample.frames
@@ -100,12 +101,16 @@ public enum OCSPackageExporter {
                     targetFrameSize: wavetable.frameSize
                 )
                 let adapted = OCSWavetableAdapter.adapted(wavetable, layout: layout)
-                let compiled = WavetableHybridCompiler.compile(adapted)
+                let compiled = WavetableHybridCompiler.compile(
+                    adapted,
+                    bank: OCSWavetableAdapter.bankFrames(wavetable, layout: layout)
+                )
                 frames = compiled.frames
                 loop = nil
                 wavetableBodyOffsetBytes = compiled.bodyOffsetBytes > 0 ? compiled.bodyOffsetBytes : nil
                 wavetableFrameSize = layout.targetFrameSize
                 wavetablePeriodScale = layout.periodScale
+                wavetableFrameOffsets = layout.frameOffsets
         }
 
         let fileName = "\(String(format: "%02d", asset.sourceInstrumentIndex + 1))-\(sanitizedFileStem(asset.name)).s8"
@@ -121,7 +126,8 @@ public enum OCSPackageExporter {
             loop: loop,
             wavetableBodyOffsetBytes: wavetableBodyOffsetBytes,
             wavetableFrameSize: wavetableFrameSize,
-            wavetablePeriodScale: wavetablePeriodScale
+            wavetablePeriodScale: wavetablePeriodScale,
+            wavetableFrameOffsets: wavetableFrameOffsets
         )
     }
 
@@ -181,6 +187,9 @@ public struct OCSPackageSampleFile: Codable, Equatable, Sendable {
     /// Period multiplier compensating a target frame smaller than the source
     /// frame, so the emitted waveform keeps the document oscillator pitch.
     public var wavetablePeriodScale: Double?
+    /// Byte offset of every frame inside the bank when the bank is one
+    /// shared window source; nil for contiguous frame copies.
+    public var wavetableFrameOffsets: [Int]?
 
     public init(
         assetID: UUID,
@@ -191,7 +200,8 @@ public struct OCSPackageSampleFile: Codable, Equatable, Sendable {
         loop: OCSPackageSampleLoop?,
         wavetableBodyOffsetBytes: Int? = nil,
         wavetableFrameSize: Int? = nil,
-        wavetablePeriodScale: Double? = nil
+        wavetablePeriodScale: Double? = nil,
+        wavetableFrameOffsets: [Int]? = nil
     ) {
         self.assetID = assetID
         self.path = path
@@ -202,6 +212,7 @@ public struct OCSPackageSampleFile: Codable, Equatable, Sendable {
         self.wavetableBodyOffsetBytes = wavetableBodyOffsetBytes.map { max(0, $0) }
         self.wavetableFrameSize = wavetableFrameSize.map { max(2, $0) & ~1 }
         self.wavetablePeriodScale = wavetablePeriodScale.map { max(0.000_001, $0) }
+        self.wavetableFrameOffsets = wavetableFrameOffsets
     }
 }
 

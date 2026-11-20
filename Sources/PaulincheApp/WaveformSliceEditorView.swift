@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import PaulincheEngine
 import PaulincheCore
 import PaulincheIO
 import SwiftUI
@@ -483,6 +484,7 @@ final class WaveformSliceEditorModel {
 
     private func prepareEngine(for format: AVAudioFormat) throws {
         if !isEnginePrepared {
+            AudioOutputSelection.shared.register(engine, owner: self)
             engine.attach(player)
             isEnginePrepared = true
         }

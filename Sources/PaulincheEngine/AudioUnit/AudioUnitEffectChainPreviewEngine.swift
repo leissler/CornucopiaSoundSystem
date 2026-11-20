@@ -25,6 +25,7 @@ public final class AudioUnitEffectChainPreviewEngine {
     public init() {
         engine.attach(player)
         engine.attach(masterGainNode.audioNode)
+        AudioOutputSelection.shared.register(engine, owner: self)
     }
 
     public func setMasterGain(_ value: Double) {

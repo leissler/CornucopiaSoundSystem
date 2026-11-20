@@ -199,6 +199,16 @@ struct WavetableSynthEditorView: View {
 
                 Spacer(minLength: 0)
             }
+            .disabled(wavetable.windowBank != nil)
+
+            if let windowBank = wavetable.windowBank {
+                Label(
+                    "Sample windows: \(windowBank.frameOffsets.count) × \(wavetable.frameSize)\u{202F}samples from «\(windowBank.sourceName)». Drawing a frame turns the scan into ordinary frames.",
+                    systemImage: "waveform.path.ecg"
+                )
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
 
             if wavetable.waveform == .custom {
                 WavetableFrameEditorView(model: model, index: index, wavetable: wavetable)

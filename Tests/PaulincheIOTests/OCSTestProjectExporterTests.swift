@@ -348,6 +348,61 @@ final class OCSTestProjectExporterTests: XCTestCase {
         XCTAssertTrue(songData.contains("dc.w    \(macro.entries.count),\(macro.loopStart),32,\(macro.ticksPerEntry)"))
     }
 
+    func testWindowBankExportsSharedSpanAndWindowOffsets() throws {
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("paulinche-ocs-window-bank-\(UUID().uuidString)")
+            .appendingPathExtension("ocs-test")
+        defer { try? FileManager.default.removeItem(at: outputURL) }
+
+        let source = (0..<1_024).map { Float(sin(Double($0) / 9)) }
+        let bank = WavetableWindowBank.linearScan(sourceName: "Tone", source: source, windowLength: 64, stride: 16)
+        let wavetable = WavetableInstrument(
+            name: "Scan", waveform: .custom, frameCount: bank.frameOffsets.count, frameSize: 64,
+            synthProgram: WavetableSynthProgram(
+                timbreSweep: WavetableTimbreSweep(isEnabled: true, startPosition: 0, endPosition: 1,
+                                                  duration: Double(bank.frameOffsets.count - 1) / 50)
+            ),
+            windowBank: bank
+        )
+        let song = makeSong(instrument: .wavetable(wavetable), note: Note(.c, octave: 3))
+        let result = TargetLabCompiler.compileWithAutoFixes(song: song, profile: .amiga500OCSPAL512K)
+
+        let manifest = try OCSTestProjectExporter.export(result, to: outputURL)
+
+        let sampleFile = try XCTUnwrap(manifest.package.sampleFiles.first)
+        XCTAssertEqual(sampleFile.byteCount, source.count, "the bank ships the source span, not 61 copies")
+        XCTAssertEqual(sampleFile.wavetableFrameOffsets, bank.frameOffsets)
+        let songData = try String(contentsOf: outputURL.appendingPathComponent("asm/song_data.i"), encoding: .utf8)
+        XCTAssertTrue(songData.contains("dc.w    16,256,64"), "frame 1 sits 16 bytes into the span")
+        XCTAssertTrue(songData.contains("dc.w    \(bank.frameOffsets.last!),256,64"))
+    }
+
+    func testWindowBankTriggerStaysOnTheBankBaseWhenFrameZeroIsNot() throws {
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("paulinche-ocs-window-base-\(UUID().uuidString)")
+            .appendingPathExtension("ocs-test")
+        defer { try? FileManager.default.removeItem(at: outputURL) }
+
+        let source = (0..<1_024).map { Float(sin(Double($0) / 9)) }
+        let offsets = Array(stride(from: 512, through: 0, by: -16))
+        let bank = WavetableWindowBank(sourceName: "Backwards", source: source, frameOffsets: offsets, windowLength: 64)
+        let wavetable = WavetableInstrument(
+            name: "Reverse Scan", waveform: .custom, frameCount: offsets.count, frameSize: 64,
+            synthProgram: WavetableSynthProgram(
+                timbreSweep: WavetableTimbreSweep(isEnabled: true, startPosition: 0, endPosition: 1, duration: 0.6)
+            ),
+            windowBank: bank
+        )
+        let song = makeSong(instrument: .wavetable(wavetable), note: Note(.c, octave: 3))
+        let result = TargetLabCompiler.compileWithAutoFixes(song: song, profile: .amiga500OCSPAL512K)
+
+        _ = try OCSTestProjectExporter.export(result, to: outputURL)
+
+        let songData = try String(contentsOf: outputURL.appendingPathComponent("asm/song_data.i"), encoding: .utf8)
+        XCTAssertTrue(songData.contains("dc.w    512,256,64"), "macro entry 0 points at frame 0's window")
+        XCTAssertTrue(songData.contains("dc.l    Paulinche_Sample_0\n"), "the trigger keeps the bank base so no prelude delay is armed")
+    }
+
     /// A slow sweep no longer truncates: the macro holds each entry for
     /// several ticks so the full ride fits, and the player gets the countdown
     /// block only when a song actually needs it.
@@ -487,6 +542,61 @@ final class OCSTestProjectExporterTests: XCTestCase {
         XCTAssertTrue(playerASM.contains("Paulinche_ChannelPreciseGlidePeriod"))
         XCTAssertTrue(playerASM.contains(".fx_precise_tone:"))
         XCTAssertTrue(playerASM.contains("cmp.b   #16,0(a2,d5.w)"))
+    }
+
+    func testExportsLegatoTieWithoutRowRetrigger() throws {
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("paulinche-ocs-legato-tie-\(UUID().uuidString)")
+            .appendingPathExtension("ocs-test")
+        defer { try? FileManager.default.removeItem(at: outputURL) }
+
+        let sample = SampleInstrument(
+            name: "Tie",
+            metadata: SampleMetadata(frameCount: 64, sampleRate: 8_000, channelCount: 1),
+            frames: (0..<64).map { Float(sin(Double($0) / 6.0)) },
+            source: SampleSource(kind: .created),
+            loop: SampleLoop(startFrame: 0, endFrame: 64)
+        )
+        var song = makeSong(instrument: .sample(sample), note: Note(.c, octave: 3))
+        song.patterns[0].setRowCount(2, channelCount: 4)
+        song.patterns[0].rows[1].cells[0] = PatternCell(note: Note(.g, octave: 3), effect: .legato())
+        let result = TargetLabCompiler.compileWithAutoFixes(song: song, profile: .amiga500OCSPAL512K)
+
+        _ = try OCSTestProjectExporter.export(result, to: outputURL)
+
+        let songData = try String(contentsOf: outputURL.appendingPathComponent("asm/song_data.i"), encoding: .utf8)
+        let tieRow = try XCTUnwrap(songData.components(separatedBy: "_Row_1:").last)
+        XCTAssertTrue(tieRow.contains("dc.b    1,0"), "one event, no row DMA stop")
+        XCTAssertTrue(tieRow.contains("dc.b    0,21"), "note + period + effect flags")
+        XCTAssertTrue(tieRow.contains("dc.b    0,19,0,"), "L00 maps to native OCS effect ID 19")
+
+        let playerASM = try String(contentsOf: outputURL.appendingPathComponent("asm/player.asm"), encoding: .utf8)
+        XCTAssertTrue(playerASM.contains("cmp.b   #19,0(a2,d5.w)        ; Lxx legato tie?"))
+    }
+
+    func testPatternEntryTieUsesTheInstrumentEveryPlayAgreesOn() throws {
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("paulinche-ocs-entry-tie-\(UUID().uuidString)")
+            .appendingPathExtension("ocs-test")
+        defer { try? FileManager.default.removeItem(at: outputURL) }
+
+        let wavetable = WavetableInstrument(name: "Tuned", waveform: .saw, frameSize: 16, fineTuneCents: -18)
+        var first = Pattern(id: 0, rowCount: 16)
+        first.rows[0].cells[0] = PatternCell(note: Note(.c, octave: 5), instrument: 0)
+        var second = Pattern(id: 1, rowCount: 16)
+        second.rows[0].cells[0] = PatternCell(note: Note(.g, octave: 5), effect: .legato())
+        let song = PaulincheSong(orders: [OrderEntry(patternID: 0), OrderEntry(patternID: 1)],
+                                 patterns: [first, second], instruments: [.wavetable(wavetable)])
+        let result = TargetLabCompiler.compileWithAutoFixes(song: song, profile: .amiga500OCSPAL512K)
+
+        _ = try OCSTestProjectExporter.export(result, to: outputURL)
+
+        let songData = try String(contentsOf: outputURL.appendingPathComponent("asm/song_data.i"), encoding: .utf8)
+        let entryRow = try XCTUnwrap(songData.components(separatedBy: "Paulinche_Pattern_1_Row_0:").last)
+        let untuned = Int(Note(.g, octave: 5).amigaPeriod)
+        let tuned = Int((Double(untuned) * pow(2, 0.18 / 12) * 4).rounded())
+        XCTAssertTrue(entryRow.contains("dc.w    \(tuned)"), "tie period carries the 16-sample frame scale and fine tune")
+        XCTAssertFalse(entryRow.prefix(200).contains("dc.w    \(untuned)\n"))
     }
 
     func testExportsFastRhythmicGateForNativeOCSPlayback() throws {

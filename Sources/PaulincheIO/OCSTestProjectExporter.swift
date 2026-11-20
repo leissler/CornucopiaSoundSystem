@@ -44,6 +44,15 @@ public enum OCSTestProjectExporter {
         var isBeatSynced: Bool = false
         var patternTimbre: Bool = false
         var macro: WavetableTickMacro?
+        var wavetableFrameOffsets: [Int]?
+
+        func frameByteOffset(_ frameIndex: Int) -> Int {
+            OCSWavetableExportLayout(
+                sourceFrameSize: wavetableFrameSize ?? 2,
+                targetFrameSize: wavetableFrameSize ?? 2,
+                frameOffsets: wavetableFrameOffsets
+            ).frameByteOffset(frameIndex)
+        }
 
         var bakedPeriodScale: Double {
             pow(2.0, -periodTuningSemitones / 12.0)
@@ -1134,7 +1143,22 @@ public enum OCSTestProjectExporter {
                 cmp.b   #3,0(a2,d5.w)         ; classic tone portamento?
                 beq.s   .tone_target
                 cmp.b   #16,0(a2,d5.w)        ; precise Gxx tone portamento?
+                beq.s   .tone_target
+                cmp.b   #19,0(a2,d5.w)        ; Lxx legato tie?
                 bne.s   .note_trigger
+                ; A tie lands on the new pitch on tick 0 and keeps DMA, the
+                ; macro position and every envelope of the running note.
+                lea     Paulinche_ChannelPeriod,a2
+                move.w  d3,0(a2,d0.w)
+                move.w  d3,Paulinche_ChannelOutputPeriod-Paulinche_ChannelPeriod(a2,d0.w)
+                move.w  d3,Paulinche_ChannelTargetPeriod-Paulinche_ChannelPeriod(a2,d0.w)
+                moveq   #0,d4
+                move.w  d3,d4
+                swap    d4                    ; tied period in 16.16
+                add.w   d0,d0                 ; channel * 4
+                lea     Paulinche_ChannelPreciseGlidePeriod,a2
+                move.l  d4,0(a2,d0.w)
+                bra     .event_next
         .tone_target:
                 lea     Paulinche_ChannelTargetPeriod,a2
                 move.w  d3,0(a2,d0.w)         ; slide toward this note, do not retrigger
@@ -3368,9 +3392,18 @@ public enum OCSTestProjectExporter {
         let grooveTable = song.groove.isEmpty
             ? "        dc.w    0"
             : song.groove.map { "        dc.w    \(min(31, max(1, $0)))" }.joined(separator: "\n")
+        let entryMemory = patternEntryInstrumentMemory(song: song)
         let patterns = song.patterns
             .sorted { $0.id < $1.id }
-            .map { patternAssembly($0, baseSpeed: song.speed, groove: song.groove, resolvedInstruments: resolvedInstruments) }
+            .map {
+                patternAssembly(
+                    $0,
+                    baseSpeed: song.speed,
+                    groove: song.groove,
+                    resolvedInstruments: resolvedInstruments,
+                    entryInstrumentMemory: entryMemory[$0.id] ?? [:]
+                )
+            }
             .joined(separator: "\n\n")
 
         return """
@@ -3456,8 +3489,8 @@ public enum OCSTestProjectExporter {
             let offsets = (0..<4).map { channel -> String in
                 guard let selected = memory[channel], song.instruments.indices.contains(selected),
                       let frame = plan.frameIndex(instrument: song.instruments[selected], atTick: tick.frame - 1),
-                      let size = resolvedInstruments[selected]?.wavetableFrameSize else { return "65535" }
-                return String(frame * size)
+                      let payload = resolvedInstruments[selected], payload.wavetableFrameSize != nil else { return "65535" }
+                return String(payload.frameByteOffset(frame))
             }
             ticks.append("        dc.w    " + offsets.joined(separator: ","))
         }
@@ -3488,7 +3521,6 @@ public enum OCSTestProjectExporter {
             )
             let macro = WavetableMacroCompiler.compile(wavetable)
             let frameBytes = max(2, payload.wavetableFrameSize ?? wavetable.frameSize)
-            let maxFrameOffset = max(0, (wavetable.frameCount - 1) * frameBytes)
             var variants: [(labels: [String], macro: WavetableTickMacro)] = [([macroLabel], macro)]
             if wavetable.synthProgram.timbreClock == .pattern {
                 for anchor in WavetablePatternTimbre.anchors(song: song, instrumentIndex: index) {
@@ -3503,7 +3535,7 @@ public enum OCSTestProjectExporter {
             }
             return variants.map { variant in
                 let entries = variant.macro.entries.map { entry in
-                    let offset = min(maxFrameOffset, entry.frameIndex * frameBytes)
+                    let offset = payload.frameByteOffset(min(wavetable.frameCount - 1, entry.frameIndex))
                     return "        dc.w    \(offset),\(entry.periodScale),\(entry.volumeScale)"
                 }.joined(separator: "\n")
                 let labels = variant.labels.map { "\($0):" }.joined(separator: "\n")
@@ -3578,7 +3610,8 @@ public enum OCSTestProjectExporter {
                         macroTicksPerEntry: macro.ticksPerEntry,
                         isBeatSynced: wavetable.hasBeatSyncedRates && wavetable.synthProgram.timbreClock == .note && !wavetable.synthProgram.stepSequence.isEnabled,
                         patternTimbre: wavetable.synthProgram.timbreClock == .pattern,
-                        macro: macro
+                        macro: macro,
+                        wavetableFrameOffsets: sampleFile.wavetableFrameOffsets
                     )
             }
         }
@@ -3609,14 +3642,55 @@ public enum OCSTestProjectExporter {
         }
     }
 
-    private static func patternAssembly(_ pattern: Pattern, baseSpeed: Int, groove: [Int], resolvedInstruments: [Int: ResolvedInstrumentPayload]) -> String {
+    /// The instrument each channel holds when a pattern starts, for every
+    /// channel on which all plays of that pattern agree. Instrument-less
+    /// entry notes and ties need it for their tuned, frame-scaled period.
+    /// Jumps make the entry order-dependent, so songs with Bxx/Dxx keep the
+    /// conservative empty memory.
+    private static func patternEntryInstrumentMemory(song: PaulincheSong) -> [Int: [Int: Int]] {
+        let patternsByID = Dictionary(uniqueKeysWithValues: song.patterns.map { ($0.id, $0) })
+        let hasJumps = song.patterns.contains { pattern in
+            pattern.rows.contains { $0.cells.contains { ["B", "D"].contains($0.effect?.code.uppercased() ?? "") } }
+        }
+        guard !hasJumps else { return [:] }
+        let plays = song.orders.flatMap { order in Array(repeating: order.patternID, count: max(1, order.repeatCount)) }
+        var memory: [Int: Int] = [:]
+        var entries: [Int: [[Int: Int]]] = [:]
+        // Two passes: the second sees the memory a song wrap carries into its first orders.
+        for pass in 0..<2 {
+            for patternID in plays {
+                guard let pattern = patternsByID[patternID] else { continue }
+                if pass == 1 { entries[patternID, default: []].append(memory) }
+                for row in pattern.rows {
+                    for (channel, cell) in row.cells.enumerated() {
+                        if let instrument = cell.instrument { memory[channel] = instrument }
+                    }
+                }
+            }
+            if pass == 0 {
+                for patternID in plays.prefix(1) { entries[patternID, default: []].append([:]) }
+            }
+        }
+        return entries.mapValues { seen in
+            guard let first = seen.first else { return [:] }
+            return first.filter { channel, instrument in seen.allSatisfy { $0[channel] == instrument } }
+        }
+    }
+
+    private static func patternAssembly(
+        _ pattern: Pattern,
+        baseSpeed: Int,
+        groove: [Int],
+        resolvedInstruments: [Int: ResolvedInstrumentPayload],
+        entryInstrumentMemory: [Int: Int] = [:]
+    ) -> String {
         // Channel instrument memory within this pattern: note-only cells
         // trigger whatever the channel selected on an earlier row, and their
-        // beat anchor needs that instrument's macro geometry. Across pattern
-        // boundaries the predecessor is order-dependent while the pattern is
-        // emitted only once — those entry notes stay unanchored ($ffff) and
-        // start their loop phase per note, exactly like pre-anchor playback.
-        var channelInstrumentMemory: [Int: Int] = [:]
+        // beat anchor needs that instrument's macro geometry. At the pattern
+        // start the memory is whatever every play of this pattern agrees on;
+        // where plays disagree, entry notes stay unanchored ($ffff) and
+        // untuned, exactly like pre-anchor playback.
+        var channelInstrumentMemory = entryInstrumentMemory
         let rows = pattern.rows.enumerated().map { rowIndex, row in
             var rowStopMask = 0
             let events = row.cells.enumerated().compactMap { channel, cell -> String? in
@@ -3635,7 +3709,7 @@ public enum OCSTestProjectExporter {
                 // be proven present must keep the old keep-playing drop
                 // semantics (the in-path stop remains as their fallback).
                 let effectCode = cell.effect.map { effectNumber($0.code) }
-                let isTonePortamento = effectCode == 3 || effectCode == 16
+                let isTonePortamento = effectCode == 3 || effectCode == 16 || effectCode == 19
                 let samplePresent = cell.instrument != nil
                     ? (cell.instrument.flatMap { resolvedInstruments[$0] }?.sampleLengthWords ?? 0) > 0
                     : (soundingPayload?.sampleLengthWords ?? 0) > 0
@@ -3738,7 +3812,12 @@ public enum OCSTestProjectExporter {
         let outputGain = resolvedPayload?.outputGain ?? 0
         let initialFrame = patternTimbre ? (soundingPayload?.macro?.entry(atTick: timbreAnchorTick).frameIndex ?? 0) : 0
         let samplePointer = (patternTimbre ? soundingPayload : resolvedPayload).map { payload in
-            let offset = payload.loopStartBytes == 0 ? initialFrame * (payload.wavetableFrameSize ?? 0) : 0
+            // Only pattern-clock triggers may start off the bank base: the
+            // player tells a hybrid prelude from a pure bank by comparing the
+            // trigger pointer with that base, and $fffe bypasses the check.
+            let offset = patternTimbre && payload.loopStartBytes == 0 && payload.wavetableFrameSize != nil
+                ? payload.frameByteOffset(initialFrame)
+                : 0
             return "Paulinche_Sample_\(payload.sampleIndex)" + (offset > 0 ? "+\(offset)" : "")
         } ?? "0"
         let sampleLengthWords = resolvedPayload?.sampleLengthWords ?? 0
@@ -3797,6 +3876,9 @@ public enum OCSTestProjectExporter {
         }
         if code.uppercased() == EffectCommand.nativeNoteOffCode {
             return 18
+        }
+        if code.uppercased() == EffectCommand.legatoCode {
+            return 19
         }
         return Int(code, radix: 16).map { min(255, max(0, $0)) } ?? 0
     }

@@ -15,13 +15,16 @@ public enum WavetableHybridCompiler {
         }
     }
 
-    public static func compile(_ wavetable: WavetableInstrument) -> Asset {
+    /// `bank` replaces the shipped body when the target plays a shared
+    /// window source instead of the contiguous frames.
+    public static func compile(_ wavetable: WavetableInstrument, bank: [Float]? = nil) -> Asset {
+        let body = bank ?? wavetable.frames
         guard let attack = wavetable.attack,
               !attack.frames.isEmpty,
               !attack.activeFrameRange.isEmpty,
               attack.metadata.sampleRate > 0
         else {
-            return Asset(frames: wavetable.frames, bodyOffsetBytes: 0)
+            return Asset(frames: body, bodyOffsetBytes: 0)
         }
 
         let normalizedRate = Double(wavetable.frameSize) * midiFrequency(
@@ -58,7 +61,7 @@ public enum WavetableHybridCompiler {
         }
 
         return Asset(
-            frames: prelude + wavetable.frames,
+            frames: prelude + body,
             bodyOffsetBytes: prelude.count
         )
     }

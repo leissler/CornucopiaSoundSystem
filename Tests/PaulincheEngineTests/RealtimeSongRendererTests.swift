@@ -398,6 +398,50 @@ final class RealtimeSongRendererTests: XCTestCase {
         XCTAssertGreaterThan(try arrivalPeak(.retrigger), 0.1)
     }
 
+    func testLegatoTieLandsOnTickZeroWithoutRetrigger() throws {
+        let sampleRate = 44_100.0
+        let oneShot = SampleInstrument(
+            name: "One Shot",
+            metadata: SampleMetadata(frameCount: 1, sampleRate: sampleRate, channelCount: 1),
+            frames: [1]
+        )
+        let cycle = (0..<64).map { Float(sin(2 * Double.pi * Double($0) / 64)) }
+        let loop = SampleInstrument(
+            name: "Sine Loop",
+            metadata: SampleMetadata(frameCount: 64, sampleRate: 16_574, channelCount: 1),
+            frames: cycle,
+            loop: SampleLoop(startFrame: 0, endFrame: 64)
+        )
+
+        func song(_ instrument: SampleInstrument, effect: EffectCommand) -> PaulincheSong {
+            var song = PaulincheSong(tempo: 125, speed: 6)
+            song.instruments = [.sample(instrument)]
+            song.patterns[0].rows[0].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0, volume: 64)
+            song.patterns[0].rows[4].cells[0] = PatternCell(note: Note(.c, octave: 4), effect: effect)
+            return song
+        }
+        let rowFrames = OfflineRenderer.rowFrameCount(tempo: 125, speed: 6, sampleRate: sampleRate)
+        let tickFrames = rowFrames / 6
+
+        let tiedOneShot = RealtimeSongRenderer(song: song(oneShot, effect: .legato()), sampleRate: sampleRate)
+            .render(frames: rowFrames * 5)
+        XCTAssertLessThan(tiedOneShot.dropFirst(rowFrames * 4).map { abs($0) }.max() ?? 1, 0.001, "a tie must not retrigger")
+
+        func firstTickFrequency(_ audio: [Float]) -> Double {
+            estimatedFrequency(in: Array(audio[(rowFrames * 4)..<(rowFrames * 4 + tickFrames)]), row: 0,
+                               rowFrames: tickFrames, sampleRate: sampleRate)
+        }
+        let tied = RealtimeSongRenderer(song: song(loop, effect: .legato()), sampleRate: sampleRate).render(frames: rowFrames * 5)
+        let glided = RealtimeSongRenderer(song: song(loop, effect: .preciseTonePortamento(rate: 4096)), sampleRate: sampleRate)
+            .render(frames: rowFrames * 5)
+        let target = 16_574.0 / 64
+        XCTAssertEqual(firstTickFrequency(tied), target, accuracy: target * 0.12, "the tie sounds the new pitch on tick 0")
+        XCTAssertLessThan(firstTickFrequency(glided), target * 0.7, "tone portamento still waits for tick 1")
+
+        let offline = OfflineRenderer.render(song: song(loop, effect: .legato()), options: OfflineRenderOptions(sampleRate: sampleRate, maxSeconds: 1))
+        XCTAssertEqual(firstTickFrequency(offline), target, accuracy: target * 0.12)
+    }
+
     func testRhythmicGateRecipeAlternatesAndRestoresRunningVoice() throws {
         let sampleRate = 1_000.0
         let sample = SampleInstrument(

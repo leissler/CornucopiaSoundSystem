@@ -1194,6 +1194,8 @@ public enum ControlSurfaceProjector {
                     "Fast rhythmic gate",
                     "Native \(multiplier)× gate · row mask \(String(format: "%X", mask)) · OCS live"
                 )
+            case "L":
+                return ("Legato tie", "Lands on the note at once · no retrigger · OCS live")
             case "I":
                 return (
                     "Paulinche note off",

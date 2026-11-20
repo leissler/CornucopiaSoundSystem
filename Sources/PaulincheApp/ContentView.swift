@@ -1961,6 +1961,9 @@ private struct SidebarInstrumentsSection: View {
                             }
                             .contextMenu {
                                 Button("Duplicate") { model.duplicateInstrument(at: item.index) }
+                                if model.instrumentIsSample(at: item.index) {
+                                    Button("Create Scan Wavetable") { model.createScanWavetable(fromSampleAt: item.index) }
+                                }
                                 Button("Open in Editor") {
                                     model.openInstrumentEditor(at: item.index)
                                     openWindow(id: PaulincheWindowID.instrumentEditor)

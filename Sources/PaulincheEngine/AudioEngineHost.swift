@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Foundation
 
 /// Owns the single always-hot `AVAudioEngine` that all persistent audio
@@ -29,6 +30,15 @@ public final class AudioEngineHost: @unchecked Sendable {
                 self?.prewarm()
             }
         }
+        AudioOutputSelection.shared.register(owner: self) { [weak self] deviceID in
+            self?.route(to: deviceID)
+        }
+    }
+
+    private func route(to deviceID: AudioDeviceID) {
+        lock.lock()
+        defer { lock.unlock() }
+        AudioOutputSelection.route(engine, to: deviceID)
     }
 
     deinit {

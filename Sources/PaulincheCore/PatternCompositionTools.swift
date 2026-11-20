@@ -54,6 +54,8 @@ public enum PatternArpeggioChord: String, CaseIterable, Equatable, Sendable {
 public enum PatternGlideArrival: String, CaseIterable, Equatable, Sendable {
     case legato
     case retrigger
+    /// No glide at all: the destination note lands on its row through `L00`.
+    case tie
 }
 
 public enum PatternGateRate: Int, CaseIterable, Equatable, Sendable {
@@ -341,12 +343,29 @@ public enum PatternCompositionTools {
             firstNote = firstNote ?? notes[0]
             lastNote = notes[notes.count - 1]
 
+            if arrival == .tie {
+                for destination in notes.dropFirst() {
+                    let row = destination.location.row
+                    let original = pattern.rows[row].cells[channel]
+                    var replacement = original
+                    try replaceEffect(in: &replacement, with: .legato(), row: row, channel: channel, policy: effectConflictPolicy)
+                    if replacement != original {
+                        edits.append(PatternCompositionCellEdit(
+                            patternID: pattern.id, row: row, channel: channel,
+                            originalCell: original, replacementCell: replacement
+                        ))
+                    }
+                    glideCount += 1
+                }
+                continue
+            }
+
             for pairIndex in 1..<notes.count {
                 let source = notes[pairIndex - 1]
                 let destination = notes[pairIndex]
                 let glideRow: Int
                 switch arrival {
-                    case .legato:
+                    case .legato, .tie:
                         glideRow = destination.location.row
                     case .retrigger:
                         glideRow = destination.location.row - 1
@@ -1042,6 +1061,8 @@ public enum PatternCompositionTools {
 
         let destinationOriginal = pattern.rows[destination.location.row].cells[source.location.channel]
         switch arrival {
+            case .tie:
+                throw PatternCompositionToolError.invalidSource
             case .legato:
                 if let effect = destinationOriginal.effect {
                     guard isTonePortamento(effect) else {

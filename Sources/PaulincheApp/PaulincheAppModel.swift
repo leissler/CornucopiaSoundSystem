@@ -119,13 +119,13 @@ private enum UnsavedCloseDecision {
     case cancel
 }
 
-private enum ProjectResetIntent {
+private enum ProjectResetIntent: Equatable {
     case close
     case newProject
     case synthDemoSong
     case percussiveChipDemoSong
     case hybridWavetableDemoSong
-    case vectorFlightDemoProject
+    case demoProject(BundledDemoProject)
 
     var promptVerb: String {
         switch self {
@@ -134,7 +134,7 @@ private enum ProjectResetIntent {
             case .synthDemoSong: "Generate Demo"
             case .percussiveChipDemoSong: "Generate Demo"
             case .hybridWavetableDemoSong: "Generate Demo"
-            case .vectorFlightDemoProject: String(localized: "Open Demo", table: "DemoProjects", bundle: .module)
+            case .demoProject: String(localized: "Open Demo", table: "DemoProjects", bundle: .module)
         }
     }
 
@@ -145,7 +145,7 @@ private enum ProjectResetIntent {
             case .synthDemoSong: "generating the synth engine demo song"
             case .percussiveChipDemoSong: "generating the percussive chip demo song"
             case .hybridWavetableDemoSong: "generating the hybrid wavetable demo song"
-            case .vectorFlightDemoProject: String(localized: "opening the Vector Flight demo project", table: "DemoProjects", bundle: .module)
+            case let .demoProject(demo): String(localized: "opening the \(demo.rawValue) demo project", table: "DemoProjects", bundle: .module)
         }
     }
 
@@ -159,7 +159,7 @@ private enum ProjectResetIntent {
             case .synthDemoSong: "Demo song generation cancelled"
             case .percussiveChipDemoSong: "Demo song generation cancelled"
             case .hybridWavetableDemoSong: "Demo song generation cancelled"
-            case .vectorFlightDemoProject: String(localized: "Demo project opening cancelled", table: "DemoProjects", bundle: .module)
+            case .demoProject: String(localized: "Demo project opening cancelled", table: "DemoProjects", bundle: .module)
         }
     }
 
@@ -170,7 +170,7 @@ private enum ProjectResetIntent {
             case .synthDemoSong: "Generated OCS-compatible synth engine demo song"
             case .percussiveChipDemoSong: "Generated OCS-compatible percussive chip demo song"
             case .hybridWavetableDemoSong: "Generated OCS-compatible hybrid wavetable demo song"
-            case .vectorFlightDemoProject: String(localized: "Opened Vector Flight demo project", table: "DemoProjects", bundle: .module)
+            case let .demoProject(demo): String(localized: "Opened \(demo.rawValue) demo project", table: "DemoProjects", bundle: .module)
         }
     }
 }
@@ -678,6 +678,7 @@ final class PaulincheAppModel {
     // device clock, one configuration-change recovery path); each hangs on the
     // host's mixer as its own source node and renders silence when idle.
     private let audioHost: AudioEngineHost
+    let audioOutput: AudioOutputController
     private let playbackEngine: RealtimePlaybackEngine
     private let patternGatePreviewEngine: RealtimePlaybackEngine
     private let metronomeEngine: MetronomeClickEngine
@@ -773,6 +774,7 @@ final class PaulincheAppModel {
     init(state: PaulincheAppState = PaulincheAppState()) {
         let audioHost = AudioEngineHost()
         self.audioHost = audioHost
+        self.audioOutput = AudioOutputController()
         self.playbackEngine = RealtimePlaybackEngine(host: audioHost)
         self.patternGatePreviewEngine = RealtimePlaybackEngine(host: audioHost)
         self.metronomeEngine = MetronomeClickEngine(host: audioHost)
@@ -3110,7 +3112,11 @@ final class PaulincheAppModel {
                 return "Inserted \(arrivalName) glide \(source) → \(destination ?? "--"), G\(speed) across \(AppUnitFormatter.integer(plan.edits.count, unit: "rows"))"
             case let .convertSelectionToLegato(arrival):
                 let count = plan.glideCount ?? 0
-                let mode = arrival == .legato ? "without retrigger" : "with note retrigger"
+                let mode = switch arrival {
+                    case .legato: "without retrigger"
+                    case .retrigger: "with note retrigger"
+                    case .tie: "as tied notes"
+                }
                 return "Connected \(AppUnitFormatter.integer(count, unit: count == 1 ? "note transition" : "note transitions")) \(mode)"
             case let .arpeggioToNextNote(chord):
                 return "Inserted \(compositionChordName(chord)) arpeggio \(span)"
@@ -5102,7 +5108,8 @@ final class PaulincheAppModel {
 
     func updateSynthFrameCount(at index: Int, to frameCount: Int) {
         guard state.song.instruments.indices.contains(index),
-              case var .wavetable(wavetable) = state.song.instruments[index]
+              case var .wavetable(wavetable) = state.song.instruments[index],
+              wavetable.windowBank == nil
         else { return }
         let clampedCount = min(WavetableInstrument.maxFrameCount, max(1, frameCount))
         guard wavetable.frameCount != clampedCount else { return }
@@ -5134,7 +5141,8 @@ final class PaulincheAppModel {
 
     func updateSynthFrameSize(at index: Int, to frameSize: Int) {
         guard state.song.instruments.indices.contains(index),
-              case var .wavetable(wavetable) = state.song.instruments[index]
+              case var .wavetable(wavetable) = state.song.instruments[index],
+              wavetable.windowBank == nil
         else { return }
         let clampedSize = min(256, max(16, frameSize)) & ~1
         guard wavetable.frameSize != clampedSize else { return }
@@ -6265,10 +6273,10 @@ final class PaulincheAppModel {
         resetProject(intent: .synthDemoSong)
     }
 
-    func openVectorFlightDemoProject() {
+    func openDemoProject(_ demo: BundledDemoProject) {
         do {
-            let song = try BundledDemoProject.vectorFlight.loadSong()
-            resetProject(intent: .vectorFlightDemoProject, payload: .demoSong(song))
+            let song = try demo.loadSong()
+            resetProject(intent: .demoProject(demo), payload: .demoSong(song))
         } catch {
             statusMessage = String(localized: "Demo project could not be opened: \(error.localizedDescription)", table: "DemoProjects", bundle: .module)
         }
@@ -6375,7 +6383,7 @@ final class PaulincheAppModel {
         if intent == .synthDemoSong
             || intent == .percussiveChipDemoSong
             || intent == .hybridWavetableDemoSong
-            || intent == .vectorFlightDemoProject {
+            || { if case .demoProject = intent { true } else { false } }() {
             stopForSongReplacement()
             referenceVideo.remove()
             switch intent {
@@ -6385,7 +6393,7 @@ final class PaulincheAppModel {
                     execute(.generatePercussiveChipDemoSong)
                 case .hybridWavetableDemoSong:
                     execute(.generateHybridWavetableDemoSong, payload: payload)
-                case .vectorFlightDemoProject:
+                case .demoProject:
                     execute(.openDemoProject, payload: payload)
                 case .close, .newProject:
                     break
@@ -7925,7 +7933,8 @@ final class PaulincheAppModel {
         frameSize: Int,
         continuous: Bool = true
     ) -> Bool {
-        guard let current = wavetableInstrument(at: index) else { return false }
+        // A window bank's geometry is its scan; resizing would discard it.
+        guard let current = wavetableInstrument(at: index), current.windowBank == nil else { return false }
         let count = min(WavetableInstrument.maxFrameCount, max(1, frameCount))
         let size = min(256, max(16, frameSize)) & ~1
         return mutateWavetableFromHardware(
@@ -8583,6 +8592,24 @@ final class PaulincheAppModel {
     func commitAUInstrumentRender(_ instrument: Instrument) {
         execute(.importSampleInstruments, payload: .instruments([instrument]))
         statusMessage = "Created \(instrument.name)"
+    }
+
+    func instrumentIsSample(at index: Int) -> Bool {
+        guard song.instruments.indices.contains(index), case .sample = song.instruments[index] else { return false }
+        return true
+    }
+
+    var selectedInstrumentIsSample: Bool {
+        selectedInstrument.map(instrumentIsSample) ?? false
+    }
+
+    func selectAudioOutput(uid: String?) {
+        audioOutput.select(uid: uid)
+        statusMessage = "Audio output: \(audioOutput.activeDevice?.name ?? "none")" + (uid == nil ? " (system default)" : "")
+    }
+
+    func createScanWavetable(fromSampleAt index: Int) {
+        execute(.createScanWavetableFromSample, payload: .integer(index))
     }
 
     func duplicateInstrument(at index: Int) {
@@ -9990,6 +10017,7 @@ private extension PaulincheCommandID {
                  .replaceSelectedPatternInstrumentColumn,
                  .importSampleInstruments,
                  .duplicateInstrument,
+                 .createScanWavetableFromSample,
                  .deleteSelectedInstrument,
                  .appendPattern,
                  .duplicateCurrentPattern,

@@ -1150,6 +1150,7 @@ private enum PatternCompositionMenuAction: Int, CaseIterable {
     case glideRetrigger
     case convertSelectionLegato
     case convertSelectionRetrigger
+    case convertSelectionTie
     case majorArpeggio
     case minorArpeggio
     case suspendedSecondArpeggio
@@ -1180,6 +1181,7 @@ private enum PatternCompositionMenuAction: Int, CaseIterable {
             case .glideRetrigger: "Retrigger on Arrival"
             case .convertSelectionLegato: "No Retrigger"
             case .convertSelectionRetrigger: "Retrigger Notes"
+            case .convertSelectionTie: "Tie Notes · L00"
             case .majorArpeggio: "Major"
             case .minorArpeggio: "Minor"
             case .suspendedSecondArpeggio: "Suspended 2"
@@ -1208,6 +1210,7 @@ private enum PatternCompositionMenuAction: Int, CaseIterable {
             case .glideRetrigger: .glideToNextNote(arrival: .retrigger)
             case .convertSelectionLegato: .convertSelectionToLegato(arrival: .legato)
             case .convertSelectionRetrigger: .convertSelectionToLegato(arrival: .retrigger)
+            case .convertSelectionTie: .convertSelectionToLegato(arrival: .tie)
             case .majorArpeggio: .arpeggioToNextNote(.major)
             case .minorArpeggio: .arpeggioToNextNote(.minor)
             case .suspendedSecondArpeggio: .arpeggioToNextNote(.suspendedSecond)
@@ -1509,7 +1512,7 @@ private final class PatternGridDocumentView: NSView {
         ))
         let convertSelectionItem = compositionSubmenuItem(
             title: "Convert Selection to Legato",
-            actions: [.convertSelectionLegato, .convertSelectionRetrigger]
+            actions: [.convertSelectionLegato, .convertSelectionRetrigger, .convertSelectionTie]
         )
         convertSelectionItem.isEnabled = canConvertSelectionToLegato
         menu.addItem(convertSelectionItem)

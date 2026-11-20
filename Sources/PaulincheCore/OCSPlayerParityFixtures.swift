@@ -14,6 +14,7 @@ public enum OCSPlayerParityFixtures {
             defaultVolumeMacroTrigger(),
             fullScaleWavetableSum(),
             patternWavetableVibrato(),
+            tiedWindowBank(),
         ]
     }
 
@@ -435,6 +436,58 @@ public enum OCSPlayerParityFixtures {
             title: "OCS Parity 11 Pattern plus Wavetable Vibrato",
             purpose: "Checks additive 4xy plus wavetable pitch modulation, 400 memory, retrigger reset, and 6xy volume slide.",
             instruments: [wavetable],
+            pattern: pattern
+        )
+    }
+
+    private static func tiedWindowBank() -> OCSPlayerSmokeFixture {
+        // A sampled-looking tone: a slow sine drifting in phase, so every
+        // overlapping window is a different, audible snippet.
+        let source = (0..<1_536).map { index in
+            Float(sin(Double(index) * 2 * .pi / 61) * (0.6 + 0.3 * sin(Double(index) / 240)))
+        }
+        let bank = WavetableWindowBank.linearScan(sourceName: "Parity Drift", source: source, windowLength: 64, stride: 16)
+        let scan = Instrument.wavetable(WavetableInstrument(
+            name: "Parity Window Scan",
+            waveform: .custom,
+            frameCount: bank.frameOffsets.count,
+            frameSize: 64,
+            outputLevel: 0.8,
+            synthProgram: WavetableSynthProgram(
+                timbreSweep: WavetableTimbreSweep(
+                    isEnabled: true,
+                    startPosition: 0,
+                    endPosition: 1,
+                    duration: Double(bank.frameOffsets.count - 1) / WavetableMacroCompiler.tickRate
+                ),
+                stepSequence: InstrumentStepSequence(isEnabled: true, ticksPerStep: 2, loopStart: 0,
+                                                     steps: [.init(id: 0, volume: 64), .init(id: 1, volume: 40)])
+            ),
+            windowBank: bank
+        ))
+        let loop = Instrument.sample(SampleInstrument(
+            name: "Parity Tie Loop",
+            metadata: SampleMetadata(frameCount: 64, sampleRate: 16_574, channelCount: 1),
+            frames: (0..<64).map { Float(sin(Double($0) * 2 * .pi / 64)) * 0.7 },
+            loop: SampleLoop(startFrame: 0, endFrame: 64)
+        ))
+        var pattern = Pattern(id: 0, name: "Tied Window Bank", rowCount: 16, channelCount: 4)
+        pattern.rows[0].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0, volume: 56)
+        for (row, note) in [(2, Note(.e, octave: 3)), (4, Note(.g, octave: 3)), (6, Note(.c, octave: 4)), (8, Note(.g, octave: 3))] {
+            pattern.rows[row].cells[0] = PatternCell(note: note, effect: .legato())
+        }
+        pattern.rows[10].cells[0] = PatternCell(note: Note(.e, octave: 3), effect: .preciseTonePortamento(rate: 3))
+        pattern.rows[12].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0, volume: 56)
+        pattern.rows[0].cells[1] = PatternCell(note: Note(.c, octave: 2), instrument: 1, volume: 48)
+        pattern.rows[3].cells[1] = PatternCell(note: Note(.d, octave: 2), volume: 40, effect: .legato())
+        pattern.rows[5].cells[1] = PatternCell(note: Note(.f, octave: 2), instrument: 1, effect: .legato())
+        pattern.rows[9].cells[1] = PatternCell(effect: EffectCommand(code: "C", argument: 0x10))
+        pattern.rows[11].cells[1] = PatternCell(note: Note(.a, octave: 2), volume: 56, effect: .legato())
+        return fixture(
+            id: "parity-12-tied-window-bank",
+            title: "OCS Parity 12 Tied Window Bank",
+            purpose: "Checks L00 ties on a shared-span window bank and a sample, a glide after ties, ties with instrument or volume, and a tie after Cxx.",
+            instruments: [scan, loop],
             pattern: pattern
         )
     }

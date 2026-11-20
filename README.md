@@ -87,10 +87,22 @@ make run
 
 `make run` builds and refreshes `.build/Paulinche.app`, signs the local development bundle, sets tracing used by the hardware diagnostics, and opens the app. TRACE logging runs as a flight recorder: entries stay in a RAM ring buffer (no log I/O during operation, so timing-sensitive behavior stays undisturbed) and only reach `/tmp/paulinche.log` when flushed — via `kill -USR1 $(pgrep -x Paulinche)` (last 30 s, original timestamps) or automatically when an `.error`/`.fault` entry is logged. `PAULINCHE_RING_KEEP` overrides the window in seconds; `PAULINCHE_RING_KEEP=0 make run` restores direct (live) file logging. `/tmp/paulinche-middleware.log` receives CompleteControl client output as before. Override the paths with `PAULINCHE_LOG` and `PAULINCHE_MIDDLEWARE_LOG`. The target delegates to `Scripts/run-paulinche-app.sh`; use the Makefile as the public command surface.
 
-## Bundled Demo Project
+## Bundled Demo Projects
 
-Choose **File > Open Vector Flight Demo Project** to open the editable, four-channel
-OCS study (38.4 seconds). Its arpeggio now runs a resonant filter/ring-modulation
+**File > Open Demo Project** opens one of three editable, four-channel OCS songs.
+Opening one checks for unsaved changes and creates an independent project.
+
+- **Glass Tide** (38.4 seconds) plays every voice from sample-window banks:
+  scans of up to 150 windows through computed PCM, one window per tick, plus an
+  arpeggio whose overlapping windows ship as one shared span on OCS.
+- **Tied Lines** (35.8 seconds) plays a rolling line first retriggered, then
+  tied with the native `L00` legato tie. A lead mixes ties and glides, and an
+  arpeggio ties across chord changes.
+
+Both pass a complete tick-exact OCS parity run on a PAL A500 emulator, with at
+most 19 raster lines. Their generator lives in `Studies/FactoryDemos`.
+
+**Vector Flight** is the four-channel OCS study (38.4 seconds). Its arpeggio now runs a resonant filter/ring-modulation
 sweep across note attacks, with matched bank levels and a further nominal 7 dB
 gain lift. It sustains until the chord changes; the punchier drums and
 beat-anchored lead are included.
@@ -106,6 +118,13 @@ The prior **Timbre Sweep > Bank Clock > Pattern** mode remains available.
 The current demo measures at most 21 raster lines on a PAL A500 OCS emulator
 with 512 KB Chip RAM; a four-channel song-modulation stress fixture measures
 26, below the hard ceiling of 30. Actual hardware remains untested.
+
+## Audio Output
+
+**Target > Audio** chooses the device Cornucopia plays through: the system default
+(which follows macOS) or any connected output device. The list updates as devices
+come and go. A chosen device that is unplugged falls back to the system default
+and is used again when it returns; the choice persists across launches.
 
 ## Workflow Model
 

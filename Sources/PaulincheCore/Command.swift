@@ -78,6 +78,7 @@ public enum PaulincheCommandID: String, Codable, CaseIterable, Sendable {
     case createSynthInstrument
     case importSampleInstruments
     case duplicateInstrument
+    case createScanWavetableFromSample
     case setInstrumentColor
     case deleteSelectedInstrument
     case increaseStepSize
@@ -388,6 +389,7 @@ public struct PaulincheCommandRegistry: Sendable {
         PaulincheCommandDescriptor(id: .createSynthInstrument, title: "Create Synth Instrument", category: "Instrument", isUndoable: true),
         PaulincheCommandDescriptor(id: .importSampleInstruments, title: "Import Sample Instruments", category: "Instrument", isUndoable: true),
         PaulincheCommandDescriptor(id: .duplicateInstrument, title: "Duplicate Instrument", category: "Instrument", isUndoable: true),
+        PaulincheCommandDescriptor(id: .createScanWavetableFromSample, title: "Create Scan Wavetable from Sample", category: "Instrument", isUndoable: true),
         PaulincheCommandDescriptor(id: .setInstrumentColor, title: "Set Instrument Color", category: "Instrument", isUndoable: true),
         PaulincheCommandDescriptor(id: .deleteSelectedInstrument, title: "Delete Selected Instrument", category: "Instrument", isUndoable: true),
         PaulincheCommandDescriptor(id: .increaseStepSize, title: "Increase Step Size", category: "Pattern", isUndoable: false),
@@ -698,6 +700,20 @@ public enum PaulincheCommandExecutor {
                 // Append the copy so existing pattern instrument indices stay valid.
                 state.song.instruments.append(state.song.instruments[index].duplicated())
                 state.selectedInstrument = state.song.instruments.count - 1
+            case .createScanWavetableFromSample:
+                let index: Int
+                if case let .integer(value) = payload {
+                    index = value
+                } else if let selected = state.selectedInstrument {
+                    index = selected
+                } else {
+                    return
+                }
+                guard state.song.instruments.indices.contains(index),
+                      case let .sample(sample) = state.song.instruments[index],
+                      let scan = WavetableEditor.sampleScanInstrument(from: sample)
+                else { return }
+                appendInstrument(.wavetable(scan), state: &state)
             case .setInstrumentColor:
                 guard case let .instrumentColor(assignment) = payload,
                       state.song.instruments.indices.contains(assignment.instrumentIndex)

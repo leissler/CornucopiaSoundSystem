@@ -45,6 +45,27 @@ struct OCSPlaybackReferenceTests {
         #expect(channel.preciseGlideSpeed == expectedSpeed)
     }
 
+    @Test("legato tie retargets on tick 0 without a trigger")
+    func legatoTie() throws {
+        let sample = SampleInstrument(
+            name: "Loop",
+            metadata: SampleMetadata(frameCount: 64, sampleRate: 16_574, channelCount: 1),
+            frames: (0..<64).map { Float(sin(Double($0) / 6.0)) },
+            loop: SampleLoop(startFrame: 0, endFrame: 64)
+        )
+        var song = PaulincheSong(tempo: 125, speed: 4)
+        song.instruments = [.sample(sample)]
+        song.patterns[0].rows[0].cells[0] = PatternCell(note: Note(.c, octave: 3), instrument: 0, volume: 64)
+        song.patterns[0].rows[1].cells[0] = PatternCell(note: Note(.g, octave: 3), effect: .legato())
+        let trace = OCSPlaybackReferencePlayer.traceOnePass(song: song)
+        let tie = try #require(trace.ticks.first { $0.localRow == 1 && $0.tick == 0 })
+        let channel = try #require(tie.channels.first)
+
+        #expect(channel.basePeriod == Note(.g, octave: 3).amigaPeriod)
+        #expect(channel.effectivePeriod == Note(.g, octave: 3).amigaPeriod)
+        #expect(!channel.triggered)
+    }
+
     @Test("rhythmic gate preserves processed open volume")
     func rhythmicGateOpenVolume() throws {
         let fixture = try #require(

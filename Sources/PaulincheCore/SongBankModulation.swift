@@ -156,7 +156,7 @@ public struct SongBankModulationPlan: Sendable {
                         reasons.insert("Song bank modulation export currently requires instrument changes to share a note trigger.")
                     }
                     guard let fx = cell.effect else { continue }
-                    if cell.instrument != nil, ["3", "5", "G"].contains(fx.code.uppercased()) {
+                    if cell.instrument != nil, ["3", "5", "G", EffectCommand.legatoCode].contains(fx.code.uppercased()) {
                         reasons.insert("Song bank modulation export currently requires instrument changes to use a fresh note, without tone portamento.")
                     }
                     let code = fx.code.uppercased()

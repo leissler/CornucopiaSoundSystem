@@ -278,6 +278,20 @@ public enum OfflineRenderer {
                 wavetableFrameScanPhaseOffsetCycles: wavetableMotionVariance.frameScanPhaseOffsetCycles
             )
             voice.wavetableChipLoopAnchorTick = loopAnchorTick
+            if cell.effect?.isLegato == true {
+                guard voices.indices.contains(channel), voices[channel].isActive else { continue }
+                let period = Double(cell.amigaPeriod ?? note.amigaPeriod)
+                voices[channel].note = note
+                if let resolvedInstrument {
+                    voices[channel].instrument = resolvedInstrument
+                }
+                if let volume = volumeValue(for: cell) {
+                    voices[channel].volume = Double(volume) / 64.0
+                }
+                voices[channel].apply(effect: cell.effect, targetPeriod: period)
+                voices[channel].amigaPeriod = period
+                continue
+            }
             if isTonePortamentoEffect(cell.effect), voices.indices.contains(channel), voices[channel].isActive {
                 voices[channel].note = note
                 if let resolvedInstrument {
@@ -721,6 +735,11 @@ private struct ChannelVoice {
                 rowEffect = .volumeSlide
             case "E":
                 applyExtendedEffect(effect.argument)
+            case EffectCommand.legatoCode:
+                if let targetPeriod {
+                    portamentoTargetPeriod = targetPeriod
+                }
+                rowEffect = .none
             default:
                 rowEffect = .none
         }

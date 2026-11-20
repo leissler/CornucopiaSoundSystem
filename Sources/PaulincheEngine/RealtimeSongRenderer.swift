@@ -534,6 +534,19 @@ public final class RealtimeSongRenderer: @unchecked Sendable {
                 wavetableFrameScanPhaseOffsetCycles: wavetableMotionVariance.frameScanPhaseOffsetCycles
             )
             voice.wavetableChipLoopAnchorTick = loopAnchorTick
+            if cell.effect?.isLegato == true {
+                // A tie on an idle channel has nothing to bind to; the OCS
+                // player likewise only retargets the period.
+                guard voices.indices.contains(channel), voices[channel].isActive else { continue }
+                voices[channel].tie(
+                    to: note,
+                    period: Double(cell.amigaPeriod ?? note.amigaPeriod),
+                    instrument: resolution,
+                    volume: volumeValue(for: cell).map { Double($0) / 64.0 },
+                    effect: cell.effect
+                )
+                continue
+            }
             if isTonePortamentoEffect(cell.effect), voices.indices.contains(channel), voices[channel].isActive {
                 voices[channel].note = note
                 if let resolution {
@@ -1014,6 +1027,26 @@ private struct RealtimeChannelVoice {
         )
     }
 
+    /// Lands on the tied note at tick 0; nothing that belongs to the
+    /// running note restarts.
+    mutating func tie(
+        to note: Note,
+        period: Double,
+        instrument resolution: (index: Int, instrument: Instrument)?,
+        volume: Double?,
+        effect: EffectCommand?
+    ) {
+        self.note = note
+        if let resolution {
+            setInstrument(resolution.instrument, index: resolution.index)
+        }
+        if let volume {
+            self.volume = volume
+        }
+        apply(effect: effect, targetPeriod: period)
+        amigaPeriod = period
+    }
+
     mutating func sampleOffsetFrame(for effect: EffectCommand?, playbackMode: SongPlaybackMode) -> Double? {
         guard let effect, effect.code.uppercased() == EffectCommand.sampleOffsetCode else { return nil }
         if let sampleOffsetFrame = effect.sampleOffsetFrame(playbackMode: playbackMode) {
@@ -1109,6 +1142,11 @@ private struct RealtimeChannelVoice {
                 rowEffect = .volumeSlide
             case "E":
                 applyExtendedEffect(effect.argument)
+            case EffectCommand.legatoCode:
+                if let targetPeriod {
+                    portamentoTargetPeriod = targetPeriod
+                }
+                rowEffect = .none
             default:
                 rowEffect = .none
         }

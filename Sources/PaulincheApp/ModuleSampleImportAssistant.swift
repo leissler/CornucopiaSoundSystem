@@ -342,6 +342,7 @@ private final class ModuleSamplePreviewPlayer {
 
     private func prepareIfNeeded(format: AVAudioFormat) throws {
         if !isPrepared {
+            AudioOutputSelection.shared.register(engine, owner: self)
             engine.attach(player)
             engine.attach(varispeed)
             engine.attach(masterGainNode.audioNode)
