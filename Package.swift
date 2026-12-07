@@ -98,6 +98,10 @@ let targets: [Target] = [
             dependencies: ["PaulincheCore", "PaulincheEngine", "PaulincheIO", "PaulincheControl"]
         ),
         .testTarget(
+            name: "PaulincheCLITests",
+            dependencies: ["PaulincheCLI"]
+        ),
+        .testTarget(
             name: "PaulincheAppTests",
             dependencies: ["PaulincheApp"],
             resources: [.copy("Fixtures")]

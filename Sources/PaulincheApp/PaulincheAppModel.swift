@@ -280,8 +280,12 @@ final class PaulincheAppModel {
         }
     }
     let referenceVideo = ReferenceVideoController()
+    @ObservationIgnored private var songRevision: UInt64 = 0
     private var stateSong: PaulincheSong {
-        didSet { referenceVideo.invalidateTimeline() }
+        didSet {
+            songRevision &+= 1
+            referenceVideo.invalidateTimeline()
+        }
     }
     private var stateCursor: TrackerCursor
     /// Row-insensitive mirror of `state.cursor.order` for views that only track
@@ -355,6 +359,13 @@ final class PaulincheAppModel {
     var pendingSongOpen: PendingSongOpen?
     /// The TFMX conversion running in the background, if any.
     @ObservationIgnored private var tfmxImportRequest: UUID?
+    @ObservationIgnored private(set) var tfmxImportTask: Task<Void, Never>?
+    // Injected in lifecycle tests so conversion completion can be controlled.
+    @ObservationIgnored var tfmxSongLoader: @Sendable (URL) async throws -> PaulincheSong = { url in
+        try await Task.detached(priority: .userInitiated) {
+            try TFMXImporter.importSong(from: url)
+        }.value
+    }
     var pendingSliceEditorAudioLoad: PendingSliceEditorAudioLoad?
     var recentSongs: [RecentSongItem]
     var loadedSongFormatLabel: String
@@ -6179,14 +6190,24 @@ final class PaulincheAppModel {
     /// it runs off the main actor, and only the latest request loads.
     private func importTFMXImmediately(from url: URL) {
         let request = UUID()
+        let revisionBeforeImport = songRevision
+        let loader = tfmxSongLoader
         tfmxImportRequest = request
         statusMessage = "Converting \(url.lastPathComponent)..."
-        Task { @MainActor in
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<PaulincheSong, Error> in
-                Result { try TFMXImporter.importSong(from: url) }
-            }.value
-            guard tfmxImportRequest == request else { return }
+        tfmxImportTask = Task { @MainActor [weak self] in
+            let result: Result<PaulincheSong, Error>
+            do {
+                result = .success(try await loader(url))
+            } catch {
+                result = .failure(error)
+            }
+            guard let self, !Task.isCancelled, tfmxImportRequest == request else { return }
             tfmxImportRequest = nil
+            tfmxImportTask = nil
+            guard songRevision == revisionBeforeImport else {
+                statusMessage = String(localized: "TFMX import cancelled because the current song changed.", table: "Import", bundle: .module)
+                return
+            }
             switch result {
                 case let .success(song):
                     load(song: song, formatLabel: SupportedSongFile.module(.tfmx).windowFormatLabel, projectURL: nil)
@@ -9467,6 +9488,7 @@ final class PaulincheAppModel {
     }
 
     private func requestSongOpen(_ pending: PendingSongOpen) {
+        invalidateTFMXImport()
         if isDocumentEdited {
             pendingSongOpen = pending
             isShowingReplaceSongConfirmation = true
@@ -9476,6 +9498,7 @@ final class PaulincheAppModel {
     }
 
     private func performSongOpen(_ pending: PendingSongOpen) {
+        invalidateTFMXImport()
         // A TFMX song keeps its samples in a file of their own beside it.
         var urls = [pending.url]
         if pending.kind == .module(.tfmx), let samples = TFMXImporter.sampleURL(for: pending.url) { urls.append(samples) }
@@ -9513,6 +9536,7 @@ final class PaulincheAppModel {
     }
 
     private func stopForSongReplacement() {
+        invalidateTFMXImport()
         patternPreviewStopTask?.cancel()
         patternPreviewStopTask = nil
         playbackPositionTask?.cancel()
@@ -9528,6 +9552,12 @@ final class PaulincheAppModel {
         isCountingIn = false
         state.playback.isPlaying = false
         state.playback.isPaused = false
+    }
+
+    private func invalidateTFMXImport() {
+        tfmxImportRequest = nil
+        tfmxImportTask?.cancel()
+        tfmxImportTask = nil
     }
 
     private func startPlaybackPositionUpdates() {

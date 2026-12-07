@@ -63,6 +63,43 @@ transposition, retrigger and frame-bank reduction. All eleven existing emulator
 fixture traces match regenerated references. Runtime player assembly is
 unchanged by this revision.
 
+## Hippel/TFMX importer regression check (2026-12-07)
+
+PR #1 (`bcc8c95071caa02f2b161731b428c832fa233885`, plus the import-lifecycle
+and render-time validation fixes) was compared with its master base
+`df58201daab8a5cebfaf542b3a745e169ccf74c4`. Both CLI builds exported the
+same input files with `export-ocs-test --profile a500-ocs-pal-512k`:
+
+- All twelve `OCSPlayerParityFixtures`, generated once with the baseline CLI.
+- The three bundled projects: Glass Tide, Tied Lines and Vector Flight.
+- All three InstrumentSequences study projects.
+- All four VectorFlight validation projects and the current Vector Flight study.
+
+All 449 files across these 23 exports were byte-identical without filtering or
+normalization. This includes the generated 68000 assembly, sample assets,
+event/package data, memory estimates and host reference traces. The assembled
+1920-frame Vector Flight trace executables were also byte-identical. These
+existing native projects therefore gain no OCS instructions, data or memory
+cost from the importer changes.
+
+Fresh FS-UAE runs used the exported A500/PAL/512K configuration and Kickstart
+1.3 rev 34.5. Both master and PR Vector Flight exports passed all 1920 ticks
+with full four-channel state parity, 463 triggers, zero dropped events and a
+maximum of 21 raster lines. Both emit the same warning above the preferred
+20-line target and pass the hard 30-line ceiling. This measurement supersedes
+the older score-specific maxima above for the current study file; it does not
+show a PR regression. All twelve PR parity fixtures also passed, with maxima
+of 10, 9, 12, 15, 18, 10, 10, 12, 11, 16, 12 and 12 lines respectively.
+
+Imported tick tables compile to the existing six-byte wavetable macro entries;
+the 68000 player has no new interpreter or per-tick table scan. It reads one
+entry per active channel per tick. Table length affects data size (up to 4096
+entries plus the eight-byte header), while period/volume scaling and wrap
+paths retain their existing content-dependent costs. Newly imported songs
+still need their own RAM and raster-budget validation. These checks establish
+no regression for the covered native projects, not a budget guarantee for
+arbitrary imported material or a fresh real-hardware timing measurement.
+
 ## Deterministic Verification Path
 
 `OCSPlaybackReferencePlayer` is a small pure Swift player for the state contract.

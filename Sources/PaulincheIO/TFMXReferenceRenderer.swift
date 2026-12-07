@@ -1,5 +1,17 @@
 import Foundation
 
+public enum TFMXRenderError: Error, Equatable, CustomStringConvertible {
+    case invalidSampleRate
+    case invalidDuration
+
+    public var description: String {
+        switch self {
+            case .invalidSampleRate: "sample rate must be finite and greater than zero"
+            case .invalidDuration: "duration must be finite, greater than zero, and fit in the frame counter"
+        }
+    }
+}
+
 /// Plays a TFMX song through the replayer port and Paula, voice by voice,
 /// to compare a converted song with the original.
 public enum TFMXReferenceRenderer {
@@ -21,6 +33,10 @@ public enum TFMXReferenceRenderer {
     /// sub-songs) once through: to its first loop or its end.
     public static func render(mdat: Data, smpl: Data, subSong: Int = 0, sampleRate: Double = 44_100,
                               maximumSeconds: Double = 600) throws -> Rendering {
+        guard sampleRate.isFinite, sampleRate > 0 else { throw TFMXRenderError.invalidSampleRate }
+        let requestedFrames = maximumSeconds * sampleRate
+        guard maximumSeconds.isFinite, maximumSeconds > 0, requestedFrames.isFinite,
+              requestedFrames < Double(Int.max) else { throw TFMXRenderError.invalidDuration }
         let module = try TFMXModule(mdat: mdat, smpl: smpl)
         guard module.subSongs.indices.contains(subSong) else { throw TFMXImportError.noSubSong(subSong) }
         let variant = TFMXVariant.detect(module)
@@ -31,14 +47,15 @@ public enum TFMXReferenceRenderer {
         var voices = Array(repeating: [Float](), count: 8)
         var carry = 0.0
         var frameCount = 0
-        let limit = Int(maximumSeconds * sampleRate)
+        let limit = Int(requestedFrames)
         var sevenVoices = false
         while !replayer.ended, frameCount < limit {
             replayer.tick()
             if replayer.loops > 0 { break }
             sevenVoices = sevenVoices || replayer.sevenVoices
             carry += replayer.tickSeconds() * sampleRate
-            let frames = min(Int(carry), limit - frameCount)
+            let remainingFrames = limit - frameCount
+            let frames = carry >= Double(remainingFrames) ? remainingFrames : Int(carry)
             carry -= Double(frames)
             for index in voices.indices { voices[index] += repeatElement(0, count: frames) }
             paula.render(into: &voices, offset: frameCount, frames: frames, sampleRate: sampleRate)

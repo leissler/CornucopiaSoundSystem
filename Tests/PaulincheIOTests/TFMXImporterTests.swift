@@ -353,6 +353,26 @@ final class TFMXImporterTests: XCTestCase {
         }
     }
 
+    func testReferenceRendererRejectsUnrepresentableTimesBeforeReadingTheModule() {
+        for seconds in [Double.nan, .infinity, -.infinity, -1, 0, Double.greatestFiniteMagnitude] {
+            XCTAssertThrowsError(try TFMXReferenceRenderer.render(mdat: Data(), smpl: Data(), maximumSeconds: seconds)) { error in
+                XCTAssertEqual(error as? TFMXRenderError, .invalidDuration)
+            }
+        }
+        for rate in [Double.nan, .infinity, -.infinity, -1, 0] {
+            XCTAssertThrowsError(try TFMXReferenceRenderer.render(mdat: Data(), smpl: Data(), sampleRate: rate)) { error in
+                XCTAssertEqual(error as? TFMXRenderError, .invalidSampleRate)
+            }
+        }
+    }
+
+    func testReferenceRendererClampsTickFramesBeforeIntegerConversion() throws {
+        let mdat = Songs.one(Songs.note(0) + Songs.rows(8) + Songs.hold, [Songs.sound() + Songs.stop])
+        let rendering = try TFMXReferenceRenderer.render(
+            mdat: mdat, smpl: Songs.samples(), sampleRate: 1e300, maximumSeconds: 1e-300)
+        XCTAssertEqual(rendering.channels.map(\.count), [1, 1, 1, 1])
+    }
+
     /// The frames repeat exactly every `count`.
     private func isPeriodic(_ frames: [Float], every count: Int) -> Bool {
         let sounding = Array(frames.prefix((frames.lastIndex { $0 != 0 } ?? -1) + 1))

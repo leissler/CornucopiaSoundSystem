@@ -6,6 +6,7 @@ import PaulincheControl
 
 enum CLIError: Error, CustomStringConvertible {
     case missingPath
+    case invalidTimeOption(String)
     case unknownCommand(String)
     case unknownProfile(String)
     case unknownDisplayMode(String)
@@ -19,6 +20,8 @@ enum CLIError: Error, CustomStringConvertible {
         switch self {
             case .missingPath:
                 "missing path"
+            case let .invalidTimeOption(flag):
+                "\(flag) requires a finite time in seconds that fits in the frame counter (positive for --seconds, nonnegative for --trim)"
             case let .unknownCommand(command):
                 "unknown command \(command)"
             case let .unknownProfile(profile):
@@ -206,13 +209,14 @@ func run(_ arguments: [String]) throws {
             // The TFMX song replayed directly, to compare with a converted project.
             guard arguments.count >= 3 else { throw CLIError.missingPath }
             let options = Array(arguments.dropFirst(3))
+            let seconds = try renderTimeOption("--seconds", in: options, defaultValue: 600)
+            let trim = try renderTimeOption("--trim", in: options, defaultValue: 0)
             let parts = try TFMXImporter.load(from: URL(fileURLWithPath: arguments[1]))
-            let seconds = optionValue("--seconds", in: options).flatMap(Double.init) ?? 600
             var rendering = try TFMXReferenceRenderer.render(mdat: parts.mdat, smpl: parts.smpl,
                                                              subSong: hippelSubSong(options), maximumSeconds: seconds)
             // --trim drops the song's start: a conversion starts its notes
             // on the row, the conversion's lead ahead of TFMX.
-            if let trim = optionValue("--trim", in: options).flatMap(Double.init), trim > 0 {
+            if trim > 0 {
                 let frames = Int((trim * rendering.sampleRate).rounded())
                 rendering.channels = rendering.channels.map { Array($0.dropFirst(frames)) }
             }
