@@ -71,6 +71,7 @@ public enum OCSTestProjectExporter {
         displayMode: OCSDisplayMode = .debug,
         wavetableHeadroom: Double = WavetableInstrument.defaultOscillatorHeadroom
     ) throws -> OCSTestProjectManifest {
+        try OCSPackageExporter.validateChannelCount(result)
         guard let package = result.package else { throw ExportError.missingPackage }
         let usedInstruments = Set(package.sampleAssets.map(\.sourceInstrumentIndex))
         for (index, instrument) in result.preparedSong.instruments.enumerated() where usedInstruments.contains(index) {

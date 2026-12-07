@@ -2,6 +2,26 @@ import XCTest
 @testable import PaulincheCore
 
 final class TargetLabTests: XCTestCase {
+    func testOCSChannelLimitBlocksCompilationWithoutChangingTheSong() {
+        for channels in [1, 4, 5, 7, 30] {
+            let song = PaulincheSong(channelCount: channels, patterns: [Pattern(id: 0, channelCount: channels)])
+            for profile in TargetProfile.standardProfiles {
+                let result = TargetLabCompiler.compileWithAutoFixes(song: song, profile: profile)
+                XCTAssertEqual(result.preparedSong, song)
+                if channels > 4 {
+                    XCTAssertNil(result.package)
+                    XCTAssertEqual(result.report.status, .fail)
+                    XCTAssertTrue(result.report.findings.contains {
+                        $0.severity == .error && $0.subject == "OCS channel limit"
+                    })
+                } else {
+                    XCTAssertNotNil(result.package)
+                    XCTAssertFalse(result.report.findings.contains { $0.subject == "OCS channel limit" })
+                }
+            }
+        }
+    }
+
     func testSequenceLoopsUseResolvedBeatPeriodsAndCountMacroRAM() {
         var wave = WavetableInstrument(name: "Long loop", frameCount: 8, frameSize: 32)
         wave.synthProgram.pwm = .init(isEnabled: true, rate: 50, depth: 0.2, beatSyncPeriod: 16)

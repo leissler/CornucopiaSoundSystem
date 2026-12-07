@@ -15,6 +15,7 @@ public enum TargetVideoStandard: String, Codable, CaseIterable, Sendable {
 }
 
 public struct TargetProfile: Codable, Equatable, Identifiable, Sendable {
+    public static let maximumOCSChannels = 4
     public static let preferredPlayerRasterLines: Double = 20
     public static let hardMaximumPlayerRasterLines: Double = 30
 
@@ -747,6 +748,14 @@ public enum TargetLabAnalyzer {
 
         var findings = instruments.flatMap(\.findings) + WavetablePatternTimbre.findings(song: song)
             + SongBankModulationPlan.findings(song: song)
+        if song.channelCount > TargetProfile.maximumOCSChannels {
+            findings.append(TargetFinding(
+                severity: .error,
+                subject: "OCS channel limit",
+                message: "OCS export supports at most four channels.",
+                suggestion: "Keep this song for macOS playback and editing."
+            ))
+        }
         if usedBytes > profile.chipRAMBytes {
             findings.append(TargetFinding(
                 severity: .error,

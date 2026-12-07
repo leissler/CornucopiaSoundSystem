@@ -1762,6 +1762,7 @@ final class PaulincheAppModel {
     }
 
     func exportOCSPackageWithPanel() {
+        guard validateOCSExportChannelCount() else { return }
         guard let targetLabCompilationResult,
               targetLabCompilationResult.package != nil
         else {
@@ -1784,6 +1785,7 @@ final class PaulincheAppModel {
     }
 
     func exportOCSTestProjectWithPanel(opensEmulator: Bool = false) {
+        guard validateOCSExportChannelCount() else { return }
         guard let targetLabCompilationResult,
               targetLabCompilationResult.package != nil
         else {
@@ -1812,6 +1814,14 @@ final class PaulincheAppModel {
         } catch {
             statusMessage = "OCS test project export failed: \(error)"
         }
+    }
+
+    private func validateOCSExportChannelCount() -> Bool {
+        guard song.channelCount <= TargetProfile.maximumOCSChannels else {
+            runTargetLabCheck()
+            return false
+        }
+        return true
     }
 
     func openLastOCSTestProjectInEmulator() {

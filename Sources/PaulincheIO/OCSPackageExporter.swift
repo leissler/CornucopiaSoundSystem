@@ -6,6 +6,7 @@ public enum OCSPackageExporter {
         case missingPackage
         case missingInstrument(Int)
         case unsupportedInstrument(Int)
+        case unsupportedChannelCount(Int)
 
         public var description: String {
             switch self {
@@ -15,11 +16,14 @@ public enum OCSPackageExporter {
                     "missing source instrument \(index + 1)"
                 case let .unsupportedInstrument(index):
                     "unsupported source instrument \(index + 1)"
+                case let .unsupportedChannelCount(count):
+                    "OCS export supports at most \(TargetProfile.maximumOCSChannels) channels; this song has \(count). It can still be played and edited on macOS."
             }
         }
     }
 
     public static func export(_ result: TargetLabCompilationResult, to outputURL: URL) throws -> OCSPackageManifest {
+        try validateChannelCount(result)
         guard let package = result.package else { throw ExportError.missingPackage }
 
         let fileManager = FileManager.default
@@ -53,6 +57,14 @@ public enum OCSPackageExporter {
         }
         try fileManager.moveItem(at: stagingURL, to: outputURL)
         return manifest
+    }
+
+    /// Validate both sources, including manually assembled compilation results.
+    static func validateChannelCount(_ result: TargetLabCompilationResult) throws {
+        let count = max(result.preparedSong.channelCount, result.package?.channelCount ?? 0)
+        guard count <= TargetProfile.maximumOCSChannels else {
+            throw ExportError.unsupportedChannelCount(count)
+        }
     }
 
     private static func writeSampleAsset(

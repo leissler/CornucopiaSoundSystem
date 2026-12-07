@@ -3003,20 +3003,20 @@ private struct TargetLabFindingRow: View {
                     .font(.caption.monospaced())
                     .foregroundStyle(finding.severity.color)
                     .frame(width: 58, alignment: .leading)
-                Text(shortSubject)
+                Text(localized(shortSubject))
                     .font(.caption.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(finding.subject)
+                    .help(localized(finding.subject))
                 Spacer()
             }
-            Text(displayMessage)
+            Text(localized(displayMessage))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if let suggestion = finding.suggestion {
-                Text(suggestion)
+                Text(localized(suggestion))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -3030,6 +3030,10 @@ private struct TargetLabFindingRow: View {
 
     private var displayMessage: String {
         compactTargetFindingMessage(finding.message)
+    }
+
+    private func localized(_ text: String) -> String {
+        NSLocalizedString(text, tableName: "Target", bundle: .module, comment: "")
     }
 }
 

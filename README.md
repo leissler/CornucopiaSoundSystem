@@ -254,7 +254,7 @@ Jochen Hippel's Amiga music imports from TFMX modules (`.hip`, replay code and d
 - a wavetable instrument for each COSO sample slide (`E5`/`E6`): a window bank that follows the sliding window tick by tick, the volume sequence as a step sequence, and a sample the program plays before the slide as a PCM attack (a window that holds still but is too long to tune as a wavetable frame is rendered together with the sample in front of it);
 - a wavetable with a tick table for programs that step through waveforms or pitches faster than pattern effects can follow (arpeggiated chip voices, slides across several samples): every tick names its frame, pitch and volume, one table per trigger note where the program depends on the note.
 
-Seven-voice modules (`.hip7`, TFMX and COSO) become seven-channel songs at the mixing player's own tick rate. The conversion report lists everything that had to be approximated. Atari ST (`.sndh`) modules and COSO modules with external `.samp` files are refused.
+Seven-voice modules (`.hip7`, TFMX and COSO) become seven-channel songs at the mixing player's own tick rate. They can be played, edited and saved as native projects on macOS. OCS export is limited to four channels: Target Lab and both exporters reject songs with more channels. The conversion report lists everything that had to be approximated. Atari ST (`.sndh`) modules and COSO modules with external `.samp` files are refused.
 
 ```bash
 swift run paulinche inspect-hippel "hip.Title" [--subsong N]
